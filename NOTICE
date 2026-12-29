@@ -1,0 +1,12 @@
+ShengJing (声镜)
+Copyright (c) 2026 Guo Xinjie (GitHub: @JiangShanOvO)
+
+This product includes software developed by Guo Xinjie.
+
+Third-party components
+-----------------------
+- jump3r 1.0.5 (Java port of the LAME MP3 encoder), by de.sciss
+  Project: https://git.iem.at/sciss/jump3r
+  Distributed as a bundled JAR in android/app/libs/jump3r-1.0.5.jar;
+  refer to the upstream project for its own license terms.
+- Flutter and the material_ui / cupertino_icons packages retain their own licenses.
