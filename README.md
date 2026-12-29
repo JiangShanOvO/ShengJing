@@ -5,7 +5,7 @@
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Android%208.0%2B-3ddc84.svg)](https://developer.android.com)
-[![Version](https://img.shields.io/badge/version-v0.1.0-168dff.svg)](#版本历史--version-history)
+[![Version](https://img.shields.io/badge/version-v0.1.01-168dff.svg)](#版本历史--version-history)
 
 - 仓库 / Repository: <https://github.com/JiangShanOvO/ShengJing>
 - 作者 / Author: **Guo Xinjie** (GitHub: [@JiangShanOvO](https://github.com/JiangShanOvO))
@@ -33,8 +33,8 @@
 | 录音库 | 多轨录音试听、重命名、删除、导出、分轨查看 |
 | 音频分析 | 频谱、波形、响度、H1-A1/H1-A3 等声学指标、声音画像与 PDF 报告 |
 | 文件转换 | 视频转音频、常用音频格式互转 |
-| 音频处理（单轨） | 波形/频谱编辑、选区处理、变调、EQ、修复、效果链、工程导入/导出 |
-| 多轨音频处理 | 多轨时间线、剪辑、淡入淡出、效果链、混音/多声道导出、工程导入/导出 |
+| 音频处理（单轨） | 波形/频谱编辑、选区处理、变调、EQ、修复、效果链、工程导入/导出、从工程导入（单轨/多轨/编曲） |
+| 多轨音频处理 | 多轨时间线、剪辑、淡入淡出、效果链、混音/多声道导出、工程导入/导出、从工程导入（单轨/多轨/编曲） |
 | 调音器 | 十二平均律、多乐器模式、自定义 A4 |
 | 和声检测 | 和弦识别、调性分析、录音比对 |
 | 编曲 | 钢琴卷帘、多乐器音色与搜索、力度/颤音/滑音、框选复制/移动、节拍宽度缩放、MIDI 导入导出、工程导入/导出 |
@@ -43,7 +43,7 @@
 | 节拍器 | 后台播放、拍号与细分、Tap 测速 |
 | 关于 | 版本、作者、仓库链接、开源协议与 AI 协助声明（v0.1.0 新增） |
 
-> 注：仓库首个基线提交为 `v0.0.17`；当前版本 `v0.1.0` 增加应用内「关于」入口并更新开源信息。详见[版本历史](#版本历史--version-history)。
+> 注：仓库首个基线提交为 `v0.0.17`；当前版本 `v0.1.01` 为单轨 / 多轨工程库加入「从工程导入」（可直接从单轨 / 多轨 / 编曲工程选择），多轨编辑器「+ 音轨」同步统一为「从工程导入」，并新增工作台顶栏「首页」返回键与首页双击返回退出。详见[版本历史](#版本历史--version-history)。
 
 ### 项目结构
 
@@ -107,6 +107,7 @@ Copyright (c) 2026 Guo Xinjie (GitHub: @JiangShanOvO)
 
 ### 版本历史 / Version History
 
+- **v0.1.01** — 单轨精修 / 多轨混音工程库新增「从工程导入」统一选择器（可直接选单轨、多轨或编曲工程，支持整轨混音、单轨提取或全部音轨导入）；多轨编辑器「+ 音轨」同步改为「从工程导入」；工作台顶栏新增「首页」返回键；首页返回需连续两次返回退出到桌面；修复从工程导入时的界面样式与夜间模式适配。
 - **v0.1.0** — 增加应用内「关于」页面（首页末尾与左侧抽屉末尾入口）、仓库链接、Apache 2.0 许可与作者信息；更新版本号与文档。
 - **v0.0.17** — 扒谱新增谱通量 onset 切分与实时能量突升线索，修复连续同音粘连；新增乐谱 PDF 导出。
 - **v0.0.16** — 扒谱五线谱高低音区符号修正与工程回报错修复。
@@ -139,8 +140,8 @@ Two product principles guide the app:
 | Recording Library | Audition multitrack sessions, rename, delete, export, inspect tracks |
 | Audio Analysis | Spectrum, waveform, loudness, H1-A1 / H1-A3 metrics, voice profile, PDF report |
 | File Conversion | Video-to-audio and common audio format conversion |
-| Audio Processing (Single Track) | Waveform/spectrum editing, selection processing, pitch shift, EQ, repair, effect chain, project import/export |
-| Multitrack Processing | Timeline editing, clip editing, fades, effect chain, mixdown / multi-channel export, project import/export |
+| Audio Processing (Single Track) | Waveform/spectrum editing, selection processing, pitch shift, EQ, repair, effect chain, project import/export, import from projects (single / multitrack / composer) |
+| Multitrack Processing | Timeline editing, clip editing, fades, effect chain, mixdown / multi-channel export, project import/export, import from projects (single / multitrack / composer) |
 | Tuner | 12-TET, multiple instrument modes, custom A4 |
 | Harmony Detection | Chord recognition, key analysis, recording comparison |
 | Composer | Piano roll, many instrument timbres with search, velocity/vibrato/portamento, box-select copy/move, step-width zoom, MIDI import/export, project import/export |
@@ -149,7 +150,7 @@ Two product principles guide the app:
 | Metronome | Background playback, time signatures and subdivisions, tap tempo |
 | About | Version, author, repository link, open-source license, and AI-assistance statement (added in v0.1.0) |
 
-> The initial open-source baseline is `v0.0.17`; the current release `v0.1.0` adds the in-app **About** entry and updated open-source metadata. See [Version History](#version-history--版本历史).
+> The initial open-source baseline is `v0.0.17`; the current release `v0.1.01` adds a unified **Import from project** picker (single-track, multitrack, composer) to the single-track and multitrack project libraries and to the multitrack editor's add-track menu, a **Home** button in the workbench top bar, and double-back-to-exit on the home screen. See [Version History](#version-history--版本历史).
 
 ### Requirements & Build
 

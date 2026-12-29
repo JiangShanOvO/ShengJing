@@ -935,6 +935,156 @@ object StudioEngine {
         return projectInfo(p)
     }
 
+    /** 读取工程但**不加入**已打开缓存：用于跨工程导入，避免把当前正在编辑的同类型工程挤出缓存。 */
+    private fun loadSourceProject(ctx: Context, folder: String): StudioProject {
+        if (folder.isBlank()) throw IllegalStateException("缺少来源工程目录")
+        val dir = resolveProjectDir(ctx, folder)
+        return parseProjectJson(ctx, dir, folder)
+    }
+
+    /** 把源 PCM 转成目标采样率的双声道（单声道复制到左右声道）。 */
+    private fun toStereoAtRate(pcm: ShortArray, ch: Int, srcRate: Int, dstRate: Int): ShortArray {
+        if (ch <= 0 || pcm.isEmpty()) return ShortArray(0)
+        val frames = StudioDsp.framesOf(pcm, ch)
+        if (frames <= 0) return ShortArray(0)
+        val res = if (srcRate == dstRate) pcm else resampleFixedChannels(pcm, ch, srcRate, dstRate)
+        val rf = StudioDsp.framesOf(res, ch)
+        if (ch == 2) return res.copyOf()
+        val out = ShortArray(rf * 2)
+        for (i in 0 until rf) {
+            val v = res[i]
+            out[i * 2] = v
+            out[i * 2 + 1] = v
+        }
+        return out
+    }
+
+    /** 查询来源工程里的音轨摘要（不打开工程，不抢占内存缓存）。 */
+    fun projectTracks(ctx: Context, args: Map<String, Any?>): Map<String, Any?> {
+        val src = loadSourceProject(ctx, args["folder"]?.toString() ?: "")
+        val list = ArrayList<Map<String, Any?>>()
+        for (t in src.tracks) {
+            val frames = t.frames()
+            if (frames > 0) t.ensureClips(src.rate)
+            list.add(mapOf(
+                "id" to t.id,
+                "name" to t.name,
+                "channels" to t.channels,
+                "durationSec" to t.durationSec(src.rate),
+                "timelineEndSec" to t.timelineEndSec(src.rate),
+                "empty" to (frames <= 0),
+            ))
+        }
+        return mapOf(
+            "ok" to true,
+            "kind" to src.kind,
+            "name" to src.name,
+            "folder" to src.folder,
+            "sampleRate" to src.rate,
+            "trackCount" to list.size,
+            "tracks" to list,
+        )
+    }
+
+    /** 从已有单轨/多轨工程创建新的单轨工程：指定 trackId 取该轨；多轨且 mixdown=true 时渲染整轨混音。 */
+    fun createSingleFromProject(ctx: Context, args: Map<String, Any?>): Map<String, Any?> {
+        val src = loadSourceProject(ctx, args["folder"]?.toString() ?: "")
+        if (src.tracks.isEmpty()) throw IllegalStateException("来源工程中没有音轨")
+        val customName = args["name"]?.toString()?.trim().orEmpty()
+        val mixdown = args["mixdown"] == true && src.kind == "multi"
+        if (mixdown) {
+            val pcm = renderMixAtRate(src, 0.0, totalDurationSec(src), 2)
+            val name = sanitizeName(customName.ifEmpty { "${src.name} · 混音" }, "单轨工程")
+            val t = StudioTrack(
+                id = UUID.randomUUID().toString(),
+                name = "混音 · ${src.name}",
+                pcm = pcm,
+                channels = 2,
+                sourceName = "${src.name}（混音）",
+            )
+            val p = newProject(ctx, "single", name, src.rate, 2, mutableListOf(t))
+            return projectInfo(p)
+        }
+        val trackId = args["trackId"]?.toString().orEmpty()
+        val track = if (trackId.isNotBlank()) {
+            src.tracks.firstOrNull { it.id == trackId } ?: throw IllegalStateException("找不到指定的来源音轨")
+        } else src.tracks.first()
+        val copy = track.pcm.copyOf()
+        val defaultName = if (src.kind == "multi") "${src.name}-${track.name}" else "${src.name} · 导入"
+        val name = sanitizeName(customName.ifEmpty { defaultName }, "单轨工程")
+        val t = StudioTrack(
+            id = UUID.randomUUID().toString(),
+            name = track.name,
+            pcm = copy,
+            channels = track.channels,
+            sourceName = track.sourceName.ifBlank { track.name },
+        )
+        val p = if (src.kind == "multi") {
+            newProject(
+                ctx, "single", name, src.rate, track.channels, mutableListOf(t),
+                originMultiId = src.id, originTrackId = track.id, originMultiFolder = src.folder,
+            )
+        } else {
+            newProject(ctx, "single", name, src.rate, track.channels, mutableListOf(t))
+        }
+        return projectInfo(p)
+    }
+
+    /** 从已有单轨/多轨工程创建新的多轨工程（全部非空音轨转为 48 kHz 双声道独立音轨）。 */
+    fun createMultiFromProject(ctx: Context, args: Map<String, Any?>): Map<String, Any?> {
+        val src = loadSourceProject(ctx, args["folder"]?.toString() ?: "")
+        val trackId = args["trackId"]?.toString().orEmpty()
+        val picked = if (trackId.isNotBlank()) {
+            listOf(src.tracks.firstOrNull { it.id == trackId } ?: throw IllegalStateException("找不到指定的来源音轨"))
+        } else src.tracks
+        val usable = picked.filter { it.frames() > 0 }
+        if (usable.isEmpty()) throw IllegalStateException("来源工程中没有可导入的音轨")
+        val rate = 48000
+        val tracks = ArrayList<StudioTrack>()
+        for (t in usable) {
+            val pcm = toStereoAtRate(t.pcm, t.channels, src.rate, rate)
+            tracks.add(StudioTrack(
+                id = UUID.randomUUID().toString(),
+                name = t.name,
+                pcm = pcm,
+                channels = 2,
+                sourceName = t.sourceName.ifBlank { t.name },
+            ))
+        }
+        val customName = args["name"]?.toString()?.trim().orEmpty()
+        val name = sanitizeName(customName.ifEmpty { "${src.name} · 导入" }, "多轨工程")
+        val p = newProject(ctx, "multi", name, rate, 2, tracks)
+        return projectInfo(p)
+    }
+
+    /** 把已有单轨/多轨工程的音轨追加到当前多轨工程（不打开来源工程，不影响当前编辑缓存）。 */
+    fun addProjectTracks(ctx: Context, args: Map<String, Any?>): Map<String, Any?> {
+        val p = projectOf(args["id"]?.toString() ?: "")
+        if (p.kind != "multi") throw IllegalStateException("只有多轨工程可以添加音轨")
+        val src = loadSourceProject(ctx, args["folder"]?.toString() ?: "")
+        val trackId = args["trackId"]?.toString().orEmpty()
+        val selected = if (trackId.isNotBlank()) {
+            listOf(src.tracks.firstOrNull { it.id == trackId } ?: throw IllegalStateException("找不到指定的来源音轨"))
+        } else src.tracks
+        val usable = selected.filter { it.frames() > 0 }
+        if (usable.isEmpty()) throw IllegalStateException("来源工程中没有可导入的音轨")
+        val added = usable.map { t ->
+            StudioTrack(
+                id = UUID.randomUUID().toString(),
+                name = t.name,
+                pcm = toStereoAtRate(t.pcm, t.channels, src.rate, p.rate),
+                channels = 2,
+                sourceName = t.sourceName.ifBlank { t.name },
+            )
+        }
+        pushUndo(p)
+        p.tracks.addAll(added)
+        p.revision++
+        saveProject(p)
+        stopPreview()
+        return projectInfo(p)
+    }
+
     fun listProjects(ctx: Context, args: Map<String, Any?>): Map<String, Any?> {
         val kind = args["kind"]?.toString()
         val roots = if (kind == "single" || kind == "multi") listOf(kind) else listOf("single", "multi")
@@ -3601,6 +3751,10 @@ private class PitchEv {
         "studioCreateSingle" -> createSingle(ctx, args)
         "studioCreateMulti" -> createMulti(ctx, args)
         "studioCreateSingleFromTrack" -> createSingleFromTrack(ctx, args)
+        "studioProjectTracks" -> projectTracks(ctx, args)
+        "studioCreateSingleFromProject" -> createSingleFromProject(ctx, args)
+        "studioCreateMultiFromProject" -> createMultiFromProject(ctx, args)
+        "studioAddProjectTracks" -> addProjectTracks(ctx, args)
         "studioAddTracks" -> addTracks(ctx, args)
         "studioListProjects" -> listProjects(ctx, args)
         "studioRenameProject" -> renameProject(ctx, args)

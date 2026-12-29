@@ -41,6 +41,26 @@ class StudioBridge {
       call('studioCreateMulti', {'files': files, if (name != null && name.trim().isNotEmpty) 'name': name.trim()});
   Future<Map<String, dynamic>> createSingleFromTrack(String multiId, String trackId) =>
       call('studioCreateSingleFromTrack', {'multiId': multiId, 'trackId': trackId});
+  Future<Map<String, dynamic>> projectTracks(String folder) => call('studioProjectTracks', {'folder': folder});
+  Future<Map<String, dynamic>> createSingleFromProject(String folder, {String? trackId, bool mixdown = false, String? name}) =>
+      call('studioCreateSingleFromProject', {
+        'folder': folder,
+        if (trackId != null && trackId.isNotEmpty) 'trackId': trackId,
+        'mixdown': mixdown,
+        if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+      });
+  Future<Map<String, dynamic>> createMultiFromProject(String folder, {String? trackId, String? name}) =>
+      call('studioCreateMultiFromProject', {
+        'folder': folder,
+        if (trackId != null && trackId.isNotEmpty) 'trackId': trackId,
+        if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+      });
+  Future<Map<String, dynamic>> addProjectTracks(String id, String folder, {String? trackId}) =>
+      call('studioAddProjectTracks', {
+        'id': id,
+        'folder': folder,
+        if (trackId != null && trackId.isNotEmpty) 'trackId': trackId,
+      });
   Future<Map<String, dynamic>> addTracks(String id, List<Map<String, dynamic>> files) =>
       call('studioAddTracks', {'id': id, 'files': files});
   Future<Map<String, dynamic>> edit(Map<String, dynamic> args) => call('studioEdit', args);

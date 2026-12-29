@@ -6,6 +6,7 @@ import '../models.dart';
 import '../studio_models.dart';
 import '../theme.dart';
 import 'common.dart';
+import 'project_import_picker.dart';
 import 'project_library_kit.dart';
 
 /// 工程卡片的「⋮」操作菜单（单轨 / 多轨 / 编曲共用，保证子菜单视觉与顺序完全一致）。
@@ -669,6 +670,7 @@ class _StudioProjectLibraryState extends State<StudioProjectLibrary> {
   bool _loading = true;
   bool _creating = false;
   bool _importingProject = false;
+  bool _importingFromProject = false;
   String? _error;
   String? _openId;
 
@@ -752,6 +754,44 @@ class _StudioProjectLibraryState extends State<StudioProjectLibrary> {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('导入工程失败：$e')));
     } finally {
       if (mounted) setState(() => _importingProject = false);
+    }
+  }
+
+  Future<void> _importFromProject() async {
+    if (_importingFromProject || _creating) return;
+    setState(() => _importingFromProject = true);
+    try {
+      final singleTarget = widget.kind == 'single';
+      final picked = await pickProjectForImport(
+        context,
+        bridge: widget.bridge,
+        title: '从工程导入',
+        subtitle: singleTarget ? '从单轨 / 多轨 / 编曲工程创建新的单轨工程；不会修改原工程' : '从单轨 / 多轨 / 编曲工程创建新的多轨工程；不会修改原工程',
+      );
+      if (!mounted || picked == null) return;
+      final choice = await pickImportChoice(context, widget.bridge, picked, targetMode: singleTarget ? 'single' : 'multi');
+      if (!mounted || choice == null) return;
+      setState(() => _creating = true);
+      final res = singleTarget
+          ? await createSingleFromImport(widget.bridge, choice)
+          : await createMultiFromImport(widget.bridge, choice);
+      if (!mounted) return;
+      await _refresh();
+      if (!mounted) return;
+      widget.onOpenProject(asStringMap(res), true);
+      final what = picked.kindLabel;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(singleTarget ? '已从$what「${picked.name}」导入为新的单轨工程' : '已从$what「${picked.name}」导入 ${choice.importCount} 条音轨为新多轨工程'),
+      ));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('从工程导入失败：$e')));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _importingFromProject = false;
+          _creating = false;
+        });
+      }
     }
   }
 
@@ -901,24 +941,51 @@ class _StudioProjectLibraryState extends State<StudioProjectLibrary> {
               const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerLeft,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    SoftButton(
+                      label: '从录音库选择',
+                      icon: Icons.library_music_rounded,
+                      bg: AppColors.sky100,
+                      fg: AppColors.blue700,
+                      onTap: () async {
+                        final file = await widget.onPickFromRecordings!.call();
+                        if (file == null || !mounted) return;
+                        setState(() => _creating = true);
+                        try {
+                          await widget.onCreateFiles([file]);
+                          await _refresh();
+                        } catch (e) {
+                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('导入失败：$e')));
+                        } finally {
+                          if (mounted) setState(() => _creating = false);
+                        }
+                      },
+                    ),
+                    SoftButton(
+                      key: const ValueKey('studio_import_from_project'),
+                      label: _importingFromProject ? '正在导入工程…' : '从工程导入',
+                      icon: Icons.library_books_rounded,
+                      bg: AppColors.sky100,
+                      fg: AppColors.blue700,
+                      onTap: (_importingFromProject || _creating) ? null : _importFromProject,
+                    ),
+                  ],
+                ),
+              ),
+            ] else ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
                 child: SoftButton(
-                  label: '从录音库选择',
-                  icon: Icons.library_music_rounded,
+                  key: const ValueKey('studio_import_from_project'),
+                  label: _importingFromProject ? '正在导入工程…' : '从工程导入',
+                  icon: Icons.library_books_rounded,
                   bg: AppColors.sky100,
                   fg: AppColors.blue700,
-                  onTap: () async {
-                    final file = await widget.onPickFromRecordings!.call();
-                    if (file == null || !mounted) return;
-                    setState(() => _creating = true);
-                    try {
-                      await widget.onCreateFiles([file]);
-                      await _refresh();
-                    } catch (e) {
-                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('导入失败：$e')));
-                    } finally {
-                      if (mounted) setState(() => _creating = false);
-                    }
-                  },
+                  onTap: (_importingFromProject || _creating) ? null : _importFromProject,
                 ),
               ),
             ],
@@ -934,7 +1001,7 @@ class _StudioProjectLibraryState extends State<StudioProjectLibrary> {
               ProjectEmptyCard(
                 icon: widget.icon,
                 title: '还没有工程',
-                description: '导入${widget.kind == 'multi' ? '多条' : '一段'}音频新建工程，或导入之前导出的工程 ZIP 继续编辑；所有修改都会自动保存。',
+                description: '导入${widget.kind == 'multi' ? '多条' : '一段'}音频新建工程，或用「从工程导入」选择已有的单轨 / 多轨 / 编曲工程，也可导入之前导出的工程 ZIP 继续编辑；所有修改都会自动保存。',
                 actions: [
                   SoftButton(
                     label: '导入工程文件',
@@ -942,6 +1009,13 @@ class _StudioProjectLibraryState extends State<StudioProjectLibrary> {
                     bg: AppColors.sky100,
                     fg: AppColors.blue700,
                     onTap: _importingProject ? null : _importProjectZip,
+                  ),
+                  SoftButton(
+                    label: '从工程导入',
+                    icon: Icons.library_books_rounded,
+                    bg: AppColors.sky100,
+                    fg: AppColors.blue700,
+                    onTap: _importingFromProject ? null : _importFromProject,
                   ),
                 ],
               )
@@ -961,7 +1035,7 @@ class _StudioProjectLibraryState extends State<StudioProjectLibrary> {
               }),
               const SizedBox(height: 2),
               Text(
-                '左滑工程卡片可快速重命名或删除，长按卡片或点 ⋮ 可导出工程文件（ZIP）；\n导出的工程 ZIP 可通过「导入工程文件」恢复到工程库继续编辑。',
+                '左滑工程卡片可快速重命名或删除，长按卡片或点 ⋮ 可导出工程文件（ZIP）；\n点「从工程导入」可直接选用已有的单轨 / 多轨 / 编曲工程；\n导出的工程 ZIP 可通过「导入工程文件」恢复到工程库继续编辑。',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 10.9, color: AppColors.muted, height: 1.5),
               ),

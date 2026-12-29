@@ -4,12 +4,11 @@ import 'dart:ui' show FontFeature;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../composer_engine.dart';
-import '../composer_projects.dart';
 import '../controller.dart';
 import '../models.dart';
 import '../studio_models.dart';
 import '../widgets/studio_kit.dart';
+import '../widgets/project_import_picker.dart';
 import '../widgets/studio_overview.dart';
 import '../widgets/studio_sheets.dart';
 import '../widgets/wave_detail_paint.dart';
@@ -1464,14 +1463,14 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
             ),
             const SizedBox(height: 8),
             _bigAction(
-              icon: Icons.piano_rounded,
-              key: const ValueKey('mt_import_composer'),
-              label: '从编曲工程导入',
-              sub: '选择一个编曲工程，把里面每个有音符的音轨渲染成分轨，加入当前多轨工程',
+              icon: Icons.library_books_rounded,
+              key: const ValueKey('mt_import_project'),
+              label: '从工程导入',
+              sub: '可直接选单轨 / 多轨 / 编曲工程，把工程里的音轨作为新音轨加入当前多轨',
               color: StudioColors.violet,
               onTap: () {
                 Navigator.pop(ctx);
-                _pickComposerProject();
+                _pickProjectForTracks();
               },
             ),
           ],
@@ -1480,99 +1479,55 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
     );
   }
 
-  /// 多轨「+ 音轨」→ 从编曲工程导入：先选编曲工程。
-  Future<void> _pickComposerProject() async {
+  /// 多轨「+ 音轨」→ 从工程导入：统一选择单轨 / 多轨 / 编曲工程。
+  Future<void> _pickProjectForTracks() async {
     if (_busy) return;
-    final projects = await listComposerProjects();
-    if (!mounted) return;
-    if (projects.isEmpty) {
-      _snack('还没有编曲工程：先打开抽屉「编曲」新建工程并写入音符');
-      return;
-    }
-    final picked = await showStudioSheet<ComposerProjectInfo>(
+    final currentFolder = _project['folder']?.toString() ?? '';
+    final picked = await pickProjectForImport(
       context,
-      title: '从编曲工程导入',
-      subtitle: '选择要导入的编曲工程；每个有音符的音轨会生成一条独立音轨',
-      child: Builder(builder: (ctx) {
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
-          shrinkWrap: true,
-          children: [
-            for (final p in projects) ...[
-              _bigAction(
-                icon: Icons.piano_rounded,
-                label: p.name,
-                sub: '${p.trackCount} 轨 · ${p.noteCount} 音符 · ${p.bpm.round()} BPM',
-                color: StudioColors.violet,
-                onTap: () => Navigator.pop(ctx, p),
-              ),
-              const SizedBox(height: 8),
-            ],
-          ],
-        );
-      }),
+      bridge: _bridge,
+      excludeFolder: currentFolder,
+      title: '从工程导入',
+      subtitle: '可直接选单轨 / 多轨 / 编曲工程，把音轨加入当前多轨；不会修改原工程',
     );
-    if (picked == null || !mounted) return;
-    await _importComposerProject(picked);
-  }
-
-  Future<void> _importComposerProject(ComposerProjectInfo info) async {
-    if (_busy) return;
-    final project = await readComposerProject(info.dirPath);
-    if (project == null) {
-      _snack('无法读取该编曲工程');
-      return;
-    }
-    final rawTracks = project['tracks'];
-    final tracks = rawTracks is List
-        ? rawTracks.whereType<Map>().where((t) => t['notes'] is List && (t['notes'] as List).isNotEmpty).toList()
-        : const <Map>[];
-    if (tracks.isEmpty) {
-      _snack('该编曲工程还没有任何音符，无法导入');
-      return;
-    }
+    if (!mounted || picked == null) return;
+    final choice = await pickImportChoice(context, _bridge, picked, targetMode: 'multi_append');
+    if (!mounted || choice == null) return;
     setState(() => _busy = true);
     await _stopPlayback();
     try {
-      final root = await composerRoot();
-      final stamp = DateTime.now().millisecondsSinceEpoch;
-      final files = <Map<String, dynamic>>[];
-      for (final t in tracks) {
-        final id = t['id']?.toString();
-        if (id == null || id.isEmpty) continue;
-        final bytes = await renderComposerWav(project, onlyTrackId: id, tail: false);
-        final safe = (t['name']?.toString() ?? '音轨').replaceAll(RegExp(r'[\\/:*?"<>|]'), '-');
-        final path = '$root/stems/import_${stamp}_${files.length}_$safe.wav';
-        await writeWavFile(path, bytes);
-        files.add(<String, dynamic>{
-          'name': '$safe.wav',
-          'path': path,
-          'container': 'wav',
-          'sampleRate': kComposerRate,
-          'channels': 2,
-          'bitDepth': 16,
-        });
+      final Map<String, dynamic> res;
+      int count;
+      if (picked.isComposer) {
+        final files = await renderComposerImportFiles(
+          picked,
+          trackId: choice.allTracks ? null : choice.trackId,
+          fullMix: false,
+        );
+        if (files.isEmpty) throw Exception('该编曲工程没有可渲染的音轨');
+        count = files.length;
+        res = await _bridge.addTracks(_pid, files);
+      } else {
+        count = choice.importCount;
+        res = await _bridge.addProjectTracks(
+          _pid,
+          picked.folder,
+          trackId: choice.allTracks ? null : choice.trackId,
+        );
       }
-      if (!mounted) return;
-      if (files.isEmpty) {
-        setState(() => _busy = false);
-        _snack('该编曲工程没有可渲染的音轨');
-        return;
-      }
-      final res = await _bridge.addTracks(_pid, files);
       if (!mounted) return;
       setState(() {
         _busy = false;
         if (res['ok'] == true) _adopt(res);
       });
       if (res['ok'] == true) {
-        _snack('已从编曲工程「${info.name}」导入 ${files.length} 条音轨');
+        _snack('已从${picked.kindLabel}「${picked.name}」导入 $count 条音轨');
       } else {
-        _snack(res['error']?.toString() ?? '导入编曲工程失败');
+        _snack(res['error']?.toString() ?? '导入工程失败');
       }
     } catch (e) {
       if (mounted) setState(() => _busy = false);
-      _snack('导入编曲工程失败：$e');
+      _snack('导入工程失败：$e');
     }
   }
 
@@ -2102,7 +2057,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
             ),
           const SizedBox(height: 8),
           Row(children: [
-            Expanded(child: StudioButton(label: '添加音轨 / 导入（音频或编曲）', icon: Icons.add_rounded, onTap: () {
+            Expanded(child: StudioButton(label: '添加音轨 / 导入（音频或工程）', icon: Icons.add_rounded, onTap: () {
               Navigator.pop(context);
               _addTracksMenu();
             })),

@@ -47,6 +47,29 @@ class _HomeShellState extends State<HomeShell> {
   final Set<int> _visited = <int>{};
   /// 首页回到前台时自增，强制重建以刷新工程数量统计。
   int _homeEpoch = 0;
+  /// 首页双击返回退出：记录第一次按返回键的时间。
+  DateTime? _lastBackAt;
+
+  void _handleSystemBack() {
+    if (_dest != AppDest.home) {
+      _navigate(AppDest.home);
+      return;
+    }
+    final now = DateTime.now();
+    final last = _lastBackAt;
+    if (last != null && now.difference(last).inMilliseconds <= 2200) {
+      _lastBackAt = null;
+      SystemNavigator.pop();
+      return;
+    }
+    _lastBackAt = now;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(
+        content: Text('再按一次返回键回到桌面'),
+        duration: Duration(milliseconds: 1800),
+      ));
+  }
 
   Widget _pageAt(int i) {
     if (!_visited.contains(i)) return const SizedBox.shrink();
@@ -148,6 +171,7 @@ class _HomeShellState extends State<HomeShell> {
 
   void _navigate(int index) {
     if (index < 0 || index >= _titles.length) return;
+    _lastBackAt = null;
     _visited.add(index);
     if (index == AppDest.home) {
       if (_dest != index) HapticFeedback.selectionClick();
@@ -170,7 +194,13 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final landscape = MediaQuery.orientationOf(context) == Orientation.landscape;
     final content = _content;
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        _handleSystemBack();
+      },
+      child: Scaffold(
       key: _scaffoldKey,
       backgroundColor: AppColors.white,
       drawerScrimColor: AppColors.ink.withValues(alpha: 0.34),
@@ -197,6 +227,7 @@ class _HomeShellState extends State<HomeShell> {
                         title: _titles[_dest],
                         controller: widget.controller,
                         onMenu: () => _scaffoldKey.currentState?.openDrawer(),
+                        onHome: _dest == AppDest.home ? null : () => _navigate(AppDest.home),
                         dense: true,
                       ),
                       Expanded(child: IndexedStack(index: _dest, children: content)),
@@ -209,6 +240,7 @@ class _HomeShellState extends State<HomeShell> {
                       title: _titles[_dest],
                       controller: widget.controller,
                       onMenu: () => _scaffoldKey.currentState?.openDrawer(),
+                      onHome: _dest == AppDest.home ? null : () => _navigate(AppDest.home),
                     ),
                     Expanded(
                       child: IndexedStack(
@@ -219,6 +251,7 @@ class _HomeShellState extends State<HomeShell> {
                   ],
                 ),
         ),
+      ),
       ),
     );
   }
@@ -364,8 +397,9 @@ class _TopBar extends StatelessWidget {
   final String title;
   final RecorderController controller;
   final VoidCallback onMenu;
+  final VoidCallback? onHome;
   final bool dense;
-  _TopBar({required this.title, required this.controller, required this.onMenu, this.dense = false});
+  _TopBar({required this.title, required this.controller, required this.onMenu, this.onHome, this.dense = false});
 
   @override
   Widget build(BuildContext context) {
@@ -413,6 +447,32 @@ class _TopBar extends StatelessWidget {
                     style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.muted, height: 1.2),
                   ),
                 ),
+                if (onHome != null) ...[
+                  const SizedBox(width: 6),
+                  Material(
+                    color: AppColors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: const ValueKey('topbar_back_home'),
+                      onTap: onHome,
+                      child: Container(
+                        height: dense ? 32 : 36,
+                        padding: EdgeInsets.symmetric(horizontal: dense ? 8 : 10),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.line),
+                        ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.home_rounded, size: 16, color: AppColors.blue700),
+                          const SizedBox(width: 3),
+                          Text('首页', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.blue700)),
+                        ]),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
                 if (recording)
                   Container(
                     padding: EdgeInsets.symmetric(horizontal: 9, vertical: 5),
