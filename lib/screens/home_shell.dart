@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../about_info.dart';
 import '../bridge.dart';
 import '../controller.dart';
 import '../lab_controller.dart';
@@ -10,6 +11,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'analysis_screen.dart';
+import 'about_screen.dart';
 import 'convert_screen.dart';
 import 'home_screen.dart';
 import 'library_screen.dart';
@@ -327,6 +329,30 @@ class _LandscapeRail extends StatelessWidget {
                 ),
               ),
             ),
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: 2),
+              child: Tooltip(
+                message: '关于',
+                child: Material(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    key: const ValueKey('rail_关于'),
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AboutScreen())),
+                    child: SizedBox(
+                      width: 50,
+                      height: 40,
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Icon(Icons.info_outline_rounded, size: 18, color: AppColors.muted),
+                        SizedBox(height: 1),
+                        Text('关于', style: TextStyle(fontSize: 8.4, fontWeight: FontWeight.w600, color: AppColors.muted, height: 1.1)),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ]),
         ),
       ),
@@ -401,7 +427,7 @@ class _TopBar extends StatelessWidget {
                     ),
                   )
                 else
-                  Text('v0.0.17', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.mutedLight, letterSpacing: 0.2)),
+                  Text('v${AboutInfo.version}', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.mutedLight, letterSpacing: 0.2)),
               ],
             ),
           ),
@@ -471,7 +497,7 @@ class _AppDrawer extends StatelessWidget {
                     const SizedBox(width: 9),
                     Text('声镜', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink, height: 1.1, letterSpacing: 0.8)),
                     const Spacer(),
-                    Pill(text: 'v0.0.17', fg: AppColors.blue700, bg: AppColors.white, border: AppColors.sky150, fontSize: 9.5),
+                    Pill(text: 'v${AboutInfo.version}', fg: AppColors.blue700, bg: AppColors.white, border: AppColors.sky150, fontSize: 9.5),
                   ]),
                 )
               else
@@ -503,7 +529,7 @@ class _AppDrawer extends StatelessWidget {
                             ],
                           ),
                         ),
-                        Pill(text: 'v0.0.17', fg: AppColors.blue700, bg: AppColors.white, border: AppColors.sky150, fontSize: 10),
+                        Pill(text: 'v${AboutInfo.version}', fg: AppColors.blue700, bg: AppColors.white, border: AppColors.sky150, fontSize: 10),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -517,7 +543,7 @@ class _AppDrawer extends StatelessWidget {
                           Expanded(
                             child: Text('录音 · 分析 · 转换 · 处理', style: TextStyle(fontSize: 10.8, fontWeight: FontWeight.w600, color: AppColors.blue800, height: 1.3)),
                           ),
-                          Text('非正式版', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: AppColors.muted)),
+                          Text('开源版', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: AppColors.muted)),
                         ],
                       ),
                     ),
@@ -532,6 +558,7 @@ class _AppDrawer extends StatelessWidget {
                       ? [
                           ..._entries.map((e) => _tile(context, e, recording, tileH: tileH)),
                           _settingsTile(context, tileH: tileH),
+                          _aboutTile(context, tileH: tileH),
                         ]
                       : [
                           ..._entries.take(4).map((e) => _tile(context, e, recording)),
@@ -541,8 +568,9 @@ class _AppDrawer extends StatelessWidget {
                           ..._entries.skip(6).take(1).map((e) => _tile(context, e, recording)),
                           const _DrawerDivider(label: '音乐工具 · 调音 / 编曲 / 扒谱 / 节拍'),
                           ..._entries.skip(7).map((e) => _tile(context, e, recording)),
-                          const _DrawerDivider(label: '偏好'),
+                          const _DrawerDivider(label: '偏好与信息'),
                           _settingsTile(context),
+                          _aboutTile(context),
                         ],
                 ),
               ),
@@ -600,6 +628,43 @@ class _AppDrawer extends StatelessWidget {
                 child: Text('设置', style: TextStyle(fontSize: 13.8, fontWeight: FontWeight.w600, color: AppColors.inkSoft, height: 1.2)),
               ),
               Text('主题 · 夜间模式', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: AppColors.mutedLight)),
+              const SizedBox(width: 2),
+              Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.mutedLight),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _aboutTile(BuildContext context, {double tileH = 44}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: const ValueKey('drawer_关于'),
+          onTap: () {
+            Navigator.of(context).pop();
+            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AboutScreen()));
+          },
+          child: Container(
+            height: tileH,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(color: AppColors.sky50, borderRadius: BorderRadius.circular(10)),
+                child: Icon(Icons.info_outline_rounded, size: 18, color: AppColors.muted),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text('关于', style: TextStyle(fontSize: 13.8, fontWeight: FontWeight.w600, color: AppColors.inkSoft, height: 1.2)),
+              ),
+              Text('v${AboutInfo.version} · 开源协议', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: AppColors.mutedLight)),
               const SizedBox(width: 2),
               Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.mutedLight),
             ]),

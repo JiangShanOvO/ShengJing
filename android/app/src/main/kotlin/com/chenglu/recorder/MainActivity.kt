@@ -319,6 +319,28 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        // 关于页：打开 GitHub 仓库 / 开源协议等外部链接
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "chenglu/about").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "openUrl" -> {
+                    val url = call.argument<String>("url") ?: ""
+                    if (url.isBlank()) {
+                        result.success(mapOf("ok" to false, "error" to "链接为空"))
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val i = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(i)
+                        result.success(mapOf("ok" to true))
+                    } catch (t: Throwable) {
+                        result.success(mapOf("ok" to false, "error" to (t.message ?: "无法打开链接")))
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         // 节拍器：声音由 MetronomeEngine 的 AudioTrack 线程产生，后台由 MetronomeService 维持
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "chenglu/metronome").setMethodCallHandler { call, result ->
             val args = call.arguments as? Map<*, *> ?: emptyMap<String, Any?>()

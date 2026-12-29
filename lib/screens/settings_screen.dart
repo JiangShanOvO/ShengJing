@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../about_info.dart';
 import '../theme.dart';
+import 'about_screen.dart';
 
 /// 设置页：主题色系（含自定义主色）、外观模式（浅色 / 夜间 / 跟随系统）与桌面图标。
 class SettingsScreen extends StatelessWidget {
@@ -84,6 +86,47 @@ class SettingsScreen extends StatelessWidget {
                   const SizedBox(height: 10),
                   _PreviewCard(palette: p),
                   const SizedBox(height: 18),
+                  Material(
+                    color: AppColors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: const ValueKey('settings_关于'),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AboutScreen())),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: AppColors.line),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(color: AppColors.sky100, borderRadius: BorderRadius.circular(11)),
+                              child: Icon(Icons.info_outline_rounded, size: 18, color: AppColors.blue700),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('关于声镜', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.ink, height: 1.2)),
+                                  const SizedBox(height: 2),
+                                  Text('作者 · 仓库链接 · Apache 2.0 · AI 协助声明', style: TextStyle(fontSize: 10.3, color: AppColors.muted, height: 1.3)),
+                                ],
+                              ),
+                            ),
+                            Text('v${AboutInfo.version}', style: TextStyle(fontSize: 10.2, fontWeight: FontWeight.w700, color: AppColors.blue700)),
+                            const SizedBox(width: 3),
+                            Icon(Icons.chevron_right_rounded, size: 19, color: AppColors.mutedLight),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.line)),
@@ -92,7 +135,7 @@ class SettingsScreen extends StatelessWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          '设置自动保存。主题、夜间模式与图标选择立即生效；自定义主色会同步派生浅色与夜间两套配色。\n声镜 v0.0.17 · 本地离线处理，不上传音频。',
+                          '设置自动保存。主题、夜间模式与图标选择立即生效；自定义主色会同步派生浅色与夜间两套配色。\n声镜 v${AboutInfo.version} · Apache License 2.0 · 本地离线处理，不上传音频。',
                           style: TextStyle(fontSize: 11.5, color: AppColors.muted, height: 1.55),
                         ),
                       ),

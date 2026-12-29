@@ -7,6 +7,8 @@ Third-party components
 -----------------------
 - jump3r 1.0.5 (Java port of the LAME MP3 encoder), by de.sciss
   Project: https://git.iem.at/sciss/jump3r
-  Distributed as a bundled JAR in android/app/libs/jump3r-1.0.5.jar;
-  refer to the upstream project for its own license terms.
+  In the GitHub repository it is stored as Base64 text at
+  android/app/bundled_assets/libs/jump3r-1.0.5.jar.b64 and decoded during
+  the Gradle build; local source archives include the JAR directly.
+  Refer to the upstream project for its own license terms.
 - Flutter and the material_ui / cupertino_icons packages retain their own licenses.

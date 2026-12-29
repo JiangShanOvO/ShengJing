@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'about_info.dart';
 import 'controller.dart';
 import 'screens/home_shell.dart';
 import 'theme.dart';
@@ -98,7 +99,7 @@ class _SplashScreen extends StatelessWidget {
                   style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppColors.muted, letterSpacing: 2.0),
                 ),
                 const SizedBox(height: 14),
-                Text('录音 · 分析 · 转换 · 处理  v0.0.17', style: TextStyle(fontSize: 12, color: AppColors.blue700, fontWeight: FontWeight.w500, letterSpacing: 0.4)),
+                Text('录音 · 分析 · 转换 · 处理  v${AboutInfo.version}', style: TextStyle(fontSize: 12, color: AppColors.blue700, fontWeight: FontWeight.w500, letterSpacing: 0.4)),
                 const SizedBox(height: 42),
                 SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2, color: AppColors.blue600, backgroundColor: AppColors.sky100)),
                 const SizedBox(height: 12),

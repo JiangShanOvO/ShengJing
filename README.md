@@ -5,7 +5,7 @@
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Android%208.0%2B-3ddc84.svg)](https://developer.android.com)
-[![Version](https://img.shields.io/badge/version-v0.0.17-168dff.svg)](#版本历史--version-history)
+[![Version](https://img.shields.io/badge/version-v0.1.0-168dff.svg)](#版本历史--version-history)
 
 - 仓库 / Repository: <https://github.com/JiangShanOvO/ShengJing>
 - 作者 / Author: **Guo Xinjie** (GitHub: [@JiangShanOvO](https://github.com/JiangShanOvO))
@@ -43,7 +43,7 @@
 | 节拍器 | 后台播放、拍号与细分、Tap 测速 |
 | 关于 | 版本、作者、仓库链接、开源协议与 AI 协助声明（v0.1.0 新增） |
 
-> 注：`v0.0.17` 为本次开源的首个基线版本；`v0.1.0` 增加「关于」入口并更新开源信息。详见[版本历史](#版本历史--version-history)。
+> 注：仓库首个基线提交为 `v0.0.17`；当前版本 `v0.1.0` 增加应用内「关于」入口并更新开源信息。详见[版本历史](#版本历史--version-history)。
 
 ### 项目结构
 
@@ -55,6 +55,7 @@
 │   ├── theme.dart             # 主题色系与夜间模式
 │   └── score_pdf.dart         # 乐谱 PDF 导出
 ├── android/                   # Android 工程与 Kotlin 原生 DSP 引擎
+│   ├── app/bundled_assets/    # 启动图标 PNG 与 jump3r JAR 的 Base64 文本（仓库构建前自动解码）
 │   └── app/src/main/kotlin/com/chenglu/recorder/
 ├── docs/                      # 设计调研与版本记录
 ├── README.md                  # 中英双语说明（本文件）
@@ -64,7 +65,7 @@
 └── 使用说明.md                # 中文使用说明
 ```
 
-测试脚本不随源码仓库及源码压缩包分发；如需本地测试，可在自己的副本中补充。
+测试脚本不随源码仓库及源码压缩包分发；如需本地测试，可在自己的副本中补充。为保持 GitHub 仓库纯文本、便于浏览与差异对比，启动图标 PNG 与 `jump3r-1.0.5.jar` 以 Base64 文本存放在 `android/app/bundled_assets/`，Gradle 在构建前自动解码到 `build/generated/bundled/`；本地源码压缩包同时附带解码后的原始二进制文件。
 
 ### 构建环境
 
@@ -114,7 +115,7 @@ Copyright (c) 2026 Guo Xinjie (GitHub: @JiangShanOvO)
 
 ### 第三方组件
 
-- **jump3r 1.0.5** — Java 版 LAME MP3 编码器（de.sciss，<https://git.iem.at/sciss/jump3r>），位于 `android/app/libs/jump3r-1.0.5.jar`；其许可归上游项目所有。
+- **jump3r 1.0.5** — Java 版 LAME MP3 编码器（de.sciss，<https://git.iem.at/sciss/jump3r>）；GitHub 仓库以 Base64 文本存放于 `android/app/bundled_assets/libs/jump3r-1.0.5.jar.b64`，构建时解码使用；本地源码包直接附带 `android/app/libs/jump3r-1.0.5.jar`。其许可归上游项目所有。
 - **Flutter / material_ui / cupertino_icons** — 遵循各自的开源许可。
 
 ---
@@ -148,7 +149,7 @@ Two product principles guide the app:
 | Metronome | Background playback, time signatures and subdivisions, tap tempo |
 | About | Version, author, repository link, open-source license, and AI-assistance statement (added in v0.1.0) |
 
-> `v0.0.17` is the initial open-source baseline; `v0.1.0` adds the in-app **About** entry and updated open-source metadata. See [Version History](#version-history--版本历史).
+> The initial open-source baseline is `v0.0.17`; the current release `v0.1.0` adds the in-app **About** entry and updated open-source metadata. See [Version History](#version-history--版本历史).
 
 ### Requirements & Build
 
@@ -196,5 +197,5 @@ ShengJing was initiated, designed, and directed by **Guo Xinjie**. AI coding ass
 
 ### Third-Party Components
 
-- **jump3r 1.0.5** — Java port of the LAME MP3 encoder by de.sciss (<https://git.iem.at/sciss/jump3r>), bundled at `android/app/libs/jump3r-1.0.5.jar`; governed by its upstream license.
+- **jump3r 1.0.5** — Java port of the LAME MP3 encoder by de.sciss (<https://git.iem.at/sciss/jump3r>); stored as Base64 text at `android/app/bundled_assets/libs/jump3r-1.0.5.jar.b64` in the GitHub repository and decoded during the Gradle build. Local source archives include `android/app/libs/jump3r-1.0.5.jar` directly. Governed by its upstream license.
 - **Flutter / material_ui / cupertino_icons** — governed by their respective open-source licenses.

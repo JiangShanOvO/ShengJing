@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../about_info.dart';
 import '../composer_projects.dart';
 import '../controller.dart';
 import '../models.dart';
 import '../studio_models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'about_screen.dart';
 import 'settings_screen.dart';
 
 /// 左侧抽屉目的地标识。
@@ -89,6 +91,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _openSettings() {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
+  }
+
+  void _openAbout() {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AboutScreen()));
   }
 
   @override
@@ -254,6 +260,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 14),
+                _AboutEntryCard(onTap: _openAbout),
               ],
             ),
           ),
@@ -428,6 +436,92 @@ class _MiniStat extends StatelessWidget {
           const SizedBox(height: 4),
           Text(value, maxLines: 1, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Colors.white, height: 1.05)),
         ],
+      ),
+    );
+  }
+}
+
+class _AboutEntryCard extends StatelessWidget {
+  final VoidCallback onTap;
+  const _AboutEntryCard({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppThemeController.instance.isDark;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: dark
+              ? [Color.alphaBlend(AppColors.blue600.withValues(alpha: 0.18), AppColors.white), AppColors.white]
+              : [Color.lerp(AppColors.white, AppColors.sky100, 0.72)!, AppColors.white],
+        ),
+        border: Border.all(color: AppColors.blue600.withValues(alpha: dark ? 0.24 : 0.14)),
+        boxShadow: [BoxShadow(color: dark ? Colors.black.withValues(alpha: 0.24) : AppColors.blue700.withValues(alpha: 0.08), blurRadius: 18, offset: const Offset(0, 7))],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: const ValueKey('home_关于'),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(13, 12, 12, 12),
+            child: Row(
+              children: [
+                BrandMark(size: 42),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text('关于声镜', style: TextStyle(fontSize: 14.2, fontWeight: FontWeight.w800, color: AppColors.ink, height: 1.15)),
+                          const SizedBox(width: 7),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppColors.blue600.withValues(alpha: dark ? 0.24 : 0.10),
+                              borderRadius: BorderRadius.circular(100),
+                            ),
+                            child: Text('v${AboutInfo.version}', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.blue800)),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${AboutInfo.author} · Apache 2.0 · GitHub ${AboutInfo.authorHandle}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 10.1, fontWeight: FontWeight.w600, color: AppColors.muted, height: 1.3),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '作者信息 · 仓库链接 · 开源协议 · AI 协助声明',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 9.6, fontWeight: FontWeight.w500, color: AppColors.mutedLight, height: 1.3),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: AppColors.blue600.withValues(alpha: dark ? 0.24 : 0.10),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.blue700),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

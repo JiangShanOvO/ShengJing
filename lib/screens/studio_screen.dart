@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../about_info.dart';
 import '../controller.dart';
 import '../guide_models.dart';
 import '../models.dart';
@@ -766,7 +767,7 @@ class _StudioHeader extends StatelessWidget {
               ),
               const SizedBox(height: 3),
               Text(
-                '多轨原声录制 · 无损 / 有损格式 · v0.0.17',
+                '多轨原声录制 · 无损 / 有损格式 · v${AboutInfo.version}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: AppColors.muted, letterSpacing: 0.2),
