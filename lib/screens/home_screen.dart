@@ -156,7 +156,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// 首页 6 组工作台。卡片强调色不再写死，而是由 [AppHomeTones] 按「当前主题色系 + 分组」派生：
-  /// 换主题色系整页跟着换，同时 6 个分组各有自己的色相，组内卡片再做细微偏移。
+  /// 全部沿用主题主色相（蓝主题整套都是蓝系），分组之间只做饱和度/明度变化，换主题即时生效。
   List<Widget> _sections() {
     Widget section(int g, String title, String subtitle, List<_TileSpec> specs) {
       final tones = <AppHomeTone>[

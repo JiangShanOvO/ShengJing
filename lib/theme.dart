@@ -641,36 +641,34 @@ class AppHomeTone {
   const AppHomeTone(this.accent, this.soft);
 }
 
-/// 首页 6 个分组：以当前主题主色为基准做色相旋转，得到彼此有区分、又与主题同族的强调色；
-/// 组内卡片再按位置做细微色相/明度偏移，整页会随「主题色系 + 分组」联动。
+/// 首页 6 个分组：全部使用当前主题主色的同一色相（蓝主题就是整套蓝、紫主题就是整套紫），
+/// 分组之间只靠饱和度与明度拉开层次，组内卡片再做细微的明度/饱和度偏移；
+/// 整页会随「主题色系 + 分组」联动。
 class AppHomeTones {
   AppHomeTones._();
 
-  /// 6 个分组的色相偏移（度）；null 表示中性灰调（设置 · 关于）。
-  static const List<double?> groupHueOffsets = <double?>[0, -32, 56, 118, -100, null];
+  /// 6 个分组相对参考饱和度的系数（越大越浓）。最小也保留 0.55，保证始终是清晰的彩色而不是发灰。
+  static const List<double> groupSat = <double>[1.0, 0.82, 0.96, 0.72, 0.88, 0.55];
+
+  /// 6 个分组相对参考明度的偏移。
+  static const List<double> groupLight = <double>[0.0, 0.05, -0.03, 0.08, -0.05, 0.02];
 
   static AppHomeTone group(int g, {int index = 0, int count = 1}) {
     final p = AppColors._p;
     final dark = p.dark;
     final base = HSLColor.fromColor(p.blue600);
-    final offset = groupHueOffsets[g.clamp(0, groupHueOffsets.length - 1)];
+    final gi = g.clamp(0, groupSat.length - 1);
     final spread = count > 1 ? (index - (count - 1) / 2) : 0.0;
-    double h;
-    double s;
-    double l;
-    if (offset == null) {
-      h = base.hue + spread * 3;
-      s = (base.saturation * 0.16).clamp(0.05, 0.16);
-      l = dark ? 0.68 : 0.44;
-    } else {
-      h = base.hue + offset + spread * 7;
-      s = (base.saturation * 0.94).clamp(dark ? 0.42 : 0.34, dark ? 0.78 : 0.58);
-      l = dark ? 0.66 + (index.isEven ? 0.03 : -0.01) : 0.43 + (index.isEven ? 0.02 : -0.01);
-      l = l.clamp(dark ? 0.56 : 0.36, dark ? 0.76 : 0.50);
-    }
-    h = ((h % 360) + 360) % 360;
+    final h = base.hue;
+    // 参考饱和度直接取主题主色的饱和度（只做轻度限幅），避免派生色发灰。
+    final refSat = base.saturation.clamp(dark ? 0.62 : 0.62, 0.96);
+    final s = (refSat * groupSat[gi] * (1.0 - spread * 0.035)).clamp(dark ? 0.40 : 0.45, 0.96);
+    final baseL = dark ? 0.65 : 0.44;
+    // 明度：先按分组偏移，再叠组内位置的小幅错落（奇偶交替 ±0.02）。
+    final jitter = index.isEven ? 0.016 : -0.012;
+    final l = (baseL + groupLight[gi] + jitter + spread * 0.012).clamp(dark ? 0.54 : 0.36, dark ? 0.74 : 0.52);
     final accent = HSLColor.fromAHSL(1, h, s, l).toColor();
-    final soft = dark ? Color.lerp(p.white, accent, 0.22)! : Color.lerp(const Color(0xFFFFFFFF), accent, 0.14)!;
+    final soft = dark ? Color.lerp(p.white, accent, 0.22)! : Color.lerp(const Color(0xFFFFFFFF), accent, 0.16)!;
     return AppHomeTone(accent, soft);
   }
 }
