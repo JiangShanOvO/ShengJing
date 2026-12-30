@@ -5,10 +5,32 @@ This product includes software developed by Guo Xinjie.
 
 Third-party components
 -----------------------
+
+- 哼作 V0.2 模型 (hum_v0.2_kv.onnx)
+  Project-owned on-device arrangement model for the HumComposer feature.
+  Released under the Apache License, Version 2.0, together with this
+  repository. The training code is not open-sourced.
+
+- HTDemucs model (htdemucs_fp16weights.onnx)
+  Music source separation (4-stem: drums/bass/other/vocals) model from
+  Meta AI demucs (facebookresearch/demucs, by Alexandre Défossez).
+  The demucs source code is MIT licensed, but the pretrained weights are
+  NOT covered by the MIT license: the author stated they are provided only
+  for scientific purposes. They are therefore not redistributed with this
+  open-source repository; users must obtain them through the official
+  demucs channels (torch.hub / Hugging Face) and use them accordingly.
+  Reference: https://github.com/facebookresearch/demucs
+
+- ONNX Runtime 1.32.0 (com.microsoft.onnxruntime:onnxruntime-android)
+  On-device inference engine by Microsoft, MIT License.
+  https://github.com/microsoft/onnxruntime
+
 - jump3r 1.0.5 (Java port of the LAME MP3 encoder), by de.sciss
   Project: https://git.iem.at/sciss/jump3r
+  Governed by the GNU Lesser General Public License, version 2.1 (LGPL 2.1).
   In the GitHub repository it is stored as Base64 text at
   android/app/bundled_assets/libs/jump3r-1.0.5.jar.b64 and decoded during
   the Gradle build; local source archives include the JAR directly.
-  Refer to the upstream project for its own license terms.
-- Flutter and the material_ui / cupertino_icons packages retain their own licenses.
+
+- Flutter and the material_ui / cupertino_icons packages retain their own
+  licenses (BSD-3-Clause for Flutter; see each package's own terms).

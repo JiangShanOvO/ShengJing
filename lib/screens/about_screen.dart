@@ -299,15 +299,13 @@ class AboutScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _ThirdPartyRow(
-                          name: 'jump3r 1.0.5',
-                          desc: 'Java 版 LAME MP3 编码器（de.sciss），用于有损 MP3 导出；遵循上游许可。',
-                        ),
-                        const SizedBox(height: 8),
-                        _ThirdPartyRow(
-                          name: 'Flutter · material_ui · cupertino_icons',
-                          desc: '界面框架与组件库，遵循各自的开源许可。',
-                        ),
+                        for (var i = 0; i < AboutInfo.thirdPartyComponents.length; i++) ...[
+                          _ThirdPartyRow(
+                            name: AboutInfo.thirdPartyComponents[i]['name']!,
+                            desc: AboutInfo.thirdPartyComponents[i]['desc']!,
+                          ),
+                          if (i < AboutInfo.thirdPartyComponents.length - 1) const SizedBox(height: 8),
+                        ],
                       ],
                     ),
                   ),

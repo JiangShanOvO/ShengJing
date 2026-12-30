@@ -31,10 +31,36 @@ class AboutInfo {
     '完整 Flutter + Kotlin 源码与构建说明',
     'Apache License 2.0 许可与 NOTICE 声明',
     '中英双语 README 与 AI 协助开发声明',
+    '哼作 V0.2 模型权重（Apache 2.0，同仓开源）',
   ];
   static const List<String> repoHighlightsEn = <String>[
     'Complete Flutter + Kotlin source and build instructions',
     'Apache License 2.0 with NOTICE attribution',
     'Bilingual README and AI-assistance statement',
+    'HumComposer V0.2 model weights (Apache 2.0, in-repo)',
+  ];
+
+  /// 第三方组件声明：名称与许可说明（关于页展示，NOTICE/README 同步）。
+  static const List<Map<String, String>> thirdPartyComponents = <Map<String, String>>[
+    <String, String>{
+      'name': '哼作 V0.2 模型 · hum_v0.2_kv.onnx',
+      'desc': '本项目自研的端侧哼作编配小模型，Apache License 2.0 开源，权重随本仓库分发；训练代码不开源。',
+    },
+    <String, String>{
+      'name': 'HTDemucs 模型 · htdemucs_fp16weights.onnx',
+      'desc': '音源分离 4-stem 模型，来自 Meta AI demucs（facebookresearch/demucs）。代码为 MIT；预训练权重仅限科研用途（作者声明权重不受 MIT 覆盖），不随本仓库开源再分发，需自行按官方渠道获取。',
+    },
+    <String, String>{
+      'name': 'ONNX Runtime 1.32.0',
+      'desc': 'Microsoft 端侧推理引擎，MIT License，用于本地模型推理。',
+    },
+    <String, String>{
+      'name': 'jump3r 1.0.5',
+      'desc': 'LAME MP3 编码器的 Java 移植（de.sciss），LGPL 2.1，用于有损 MP3 导出。',
+    },
+    <String, String>{
+      'name': 'Flutter · material_ui · cupertino_icons',
+      'desc': '界面框架与组件库，遵循各自的开源许可。',
+    },
   ];
 }
