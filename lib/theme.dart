@@ -634,6 +634,47 @@ class AppColors {
       );
 }
 
+/// 首页工作台的分组强调色（随主题色系派生）。
+class AppHomeTone {
+  final Color accent;
+  final Color soft;
+  const AppHomeTone(this.accent, this.soft);
+}
+
+/// 首页 6 个分组：以当前主题主色为基准做色相旋转，得到彼此有区分、又与主题同族的强调色；
+/// 组内卡片再按位置做细微色相/明度偏移，整页会随「主题色系 + 分组」联动。
+class AppHomeTones {
+  AppHomeTones._();
+
+  /// 6 个分组的色相偏移（度）；null 表示中性灰调（设置 · 关于）。
+  static const List<double?> groupHueOffsets = <double?>[0, -32, 56, 118, -100, null];
+
+  static AppHomeTone group(int g, {int index = 0, int count = 1}) {
+    final p = AppColors._p;
+    final dark = p.dark;
+    final base = HSLColor.fromColor(p.blue600);
+    final offset = groupHueOffsets[g.clamp(0, groupHueOffsets.length - 1)];
+    final spread = count > 1 ? (index - (count - 1) / 2) : 0.0;
+    double h;
+    double s;
+    double l;
+    if (offset == null) {
+      h = base.hue + spread * 3;
+      s = (base.saturation * 0.16).clamp(0.05, 0.16);
+      l = dark ? 0.68 : 0.44;
+    } else {
+      h = base.hue + offset + spread * 7;
+      s = (base.saturation * 0.94).clamp(dark ? 0.42 : 0.34, dark ? 0.78 : 0.58);
+      l = dark ? 0.66 + (index.isEven ? 0.03 : -0.01) : 0.43 + (index.isEven ? 0.02 : -0.01);
+      l = l.clamp(dark ? 0.56 : 0.36, dark ? 0.76 : 0.50);
+    }
+    h = ((h % 360) + 360) % 360;
+    final accent = HSLColor.fromAHSL(1, h, s, l).toColor();
+    final soft = dark ? Color.lerp(p.white, accent, 0.22)! : Color.lerp(const Color(0xFFFFFFFF), accent, 0.14)!;
+    return AppHomeTone(accent, soft);
+  }
+}
+
 class AppShadows {
   static List<BoxShadow> get card => [
         BoxShadow(color: AppColors.blue600.withValues(alpha: _pDark ? 0.10 : 0.09), blurRadius: 22, offset: const Offset(0, 9)),

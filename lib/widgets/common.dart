@@ -226,12 +226,15 @@ class SectionHeader extends StatelessWidget {
   final String? subtitle;
   final Widget? trailing;
   final EdgeInsetsGeometry padding;
+  /// 可选分组强调色：在标题左侧画一条圆角色条，让分组在视觉上随主题色区分。
+  final Color? accent;
 
   SectionHeader({
     super.key,
     required this.title,
     this.subtitle,
     this.trailing,
+    this.accent,
     this.padding = const EdgeInsets.fromLTRB(2, 18, 2, 10),
   });
 
@@ -246,7 +249,25 @@ class SectionHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 16.5, fontWeight: FontWeight.w700)),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (accent != null) ...[
+                      Container(
+                        width: 4,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(accent!, Colors.white, 0.35)!, accent!]),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                    ],
+                    Flexible(
+                      child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 16.5, fontWeight: FontWeight.w700)),
+                    ),
+                  ],
+                ),
                 if (subtitle != null)
                   Padding(
                     padding: EdgeInsets.only(top: 3),

@@ -155,10 +155,68 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AboutScreen()));
   }
 
+  /// 首页 6 组工作台。卡片强调色不再写死，而是由 [AppHomeTones] 按「当前主题色系 + 分组」派生：
+  /// 换主题色系整页跟着换，同时 6 个分组各有自己的色相，组内卡片再做细微偏移。
+  List<Widget> _sections() {
+    Widget section(int g, String title, String subtitle, List<_TileSpec> specs) {
+      final tones = <AppHomeTone>[
+        for (var i = 0; i < specs.length; i++) AppHomeTones.group(g, index: i, count: specs.length),
+      ];
+      return _ToolSection(
+        title: title,
+        subtitle: subtitle,
+        accent: AppHomeTones.group(g).accent,
+        children: <Widget>[
+          for (var i = 0; i < specs.length; i++)
+            _ToolTile(
+              title: specs[i].title,
+              subtitle: specs[i].subtitle,
+              icon: specs[i].icon,
+              accent: tones[i].accent,
+              accentSoft: tones[i].soft,
+              tag: specs[i].tag,
+              onTap: specs[i].onTap,
+              onTapWithRect: specs[i].dest == null ? null : (rect, point) => _go(specs[i].dest!, rect),
+            ),
+        ],
+      );
+    }
+
+    return <Widget>[
+      section(0, '录音 · 素材', '录音采集、管理与声学分析', <_TileSpec>[
+        _TileSpec('录音台', '多设备多轨原声录制', Icons.mic_rounded, 'REC', dest: AppDest.studio),
+        _TileSpec('录音库', '试听分轨 · 重命名 · 导出', Icons.library_music_rounded, 'LIB', dest: AppDest.library),
+        _TileSpec('音频分析', '频谱曲线 · 声学指标 · 声音画像（PDF）', Icons.troubleshoot_rounded, 'LAB', dest: AppDest.analysis),
+      ]),
+      section(1, '拆分 · 转换', '音源拆分与格式转换', <_TileSpec>[
+        _TileSpec('音源分离', '一首歌拆鼓 / 贝斯 / 其他 / 人声', Icons.account_tree_rounded, 'STEM', dest: AppDest.stem),
+        _TileSpec('文件转换', '视频转音频 · 格式转换', Icons.swap_horiz_rounded, 'CONV', dest: AppDest.convert),
+      ]),
+      section(2, '创作 · 编曲', 'MIDI 编曲与 AI 哼唱创作', <_TileSpec>[
+        _TileSpec('编曲', '77 种音色 · 卷帘 · 力度/颤音/滑音', Icons.piano_rounded, 'MIDI', dest: AppDest.composer),
+        _TileSpec('哼作(Beta)', '哼唱转谱 · 曲风情绪编配 · 多轨 MIDI', Icons.record_voice_over_rounded, 'HUM', dest: AppDest.humComposer),
+      ]),
+      section(3, '剪辑 · 混音', '单轨 / 多轨编辑与拼接', <_TileSpec>[
+        _TileSpec('音频处理', '单轨剪辑 · 变调 · EQ · 修复', Icons.tune_rounded, 'EDIT', dest: AppDest.process),
+        _TileSpec('多轨处理', '多轨剪辑 · 混音 · 多声道导出', Icons.graphic_eq_rounded, 'MIX', dest: AppDest.multiProcess),
+        _TileSpec('拼接台', '多 take 挑段拼接 · 自动交叉淡化', Icons.call_split_rounded, 'COMP', dest: AppDest.comping),
+      ]),
+      section(4, '工具 · 检测', '乐器工具与听音检测', <_TileSpec>[
+        _TileSpec('调音器', '十二平均律 · 多乐器 · 自定义 A4', Icons.ssid_chart_rounded, 'TUNE', dest: AppDest.tuner),
+        _TileSpec('节拍器', '后台播放 · 拍号/细分 · Tap 测速', Icons.timer_outlined, 'BEAT', dest: AppDest.metronome),
+        _TileSpec('和声检测', '和弦识别 · 调性分析 · 录音比对', Icons.queue_music_rounded, 'CHORD', dest: AppDest.harmony),
+        _TileSpec('扒谱器', '听音记谱 · 钢琴卷帘 · 存编曲/MIDI', Icons.assignment_outlined, 'SCORE', dest: AppDest.transcriber),
+      ]),
+      section(5, '设置 · 关于', '偏好设置与版本信息', <_TileSpec>[
+        _TileSpec('设置', '主题色系 · 夜间模式 · 应用图标', Icons.settings_rounded, 'SET', onTap: _openSettings),
+      ]),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: widget.controller,
+      animation: Listenable.merge(<Listenable>[widget.controller, AppThemeController.instance]),
       builder: (context, _) {
         final c = widget.controller;
         final sessions = c.sessions;
@@ -186,177 +244,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   totalBytes: totalBytes,
                   recording: recording,
                 ),
-                _ToolSection(
-                  title: '录音 · 素材',
-                  subtitle: '录音采集、管理与声学分析',
-                  children: [
-                    _ToolTile(
-                      title: '录音台',
-                      subtitle: '多设备多轨原声录制',
-                      icon: Icons.mic_rounded,
-                      accent: AppColors.orangeDeep,
-                      accentSoft: AppColors.orangeSoft,
-                      tag: 'REC',
-                      onTapWithRect: (rect, point) => _go(AppDest.studio, rect),
-                    ),
-                    _ToolTile(
-                      title: '录音库',
-                      subtitle: '试听分轨 · 重命名 · 导出',
-                      icon: Icons.library_music_rounded,
-                      accent: AppColors.blue700,
-                      accentSoft: AppColors.sky100,
-                      tag: 'LIB',
-                      onTapWithRect: (rect, point) => _go(AppDest.library, rect),
-                    ),
-                    _ToolTile(
-                      title: '音频分析',
-                      subtitle: '频谱曲线 · 声学指标 · 声音画像（PDF）',
-                      icon: Icons.troubleshoot_rounded,
-                      accent: AppColors.blue700,
-                      accentSoft: AppColors.sky100,
-                      tag: 'LAB',
-                      onTapWithRect: (rect, point) => _go(AppDest.analysis, rect),
-                    ),
-                  ],
-                ),
-                _ToolSection(
-                  title: '拆分 · 转换',
-                  subtitle: '音源拆分与格式转换',
-                  children: [
-                    _ToolTile(
-                      title: '音源分离',
-                      subtitle: '一首歌拆鼓 / 贝斯 / 其他 / 人声',
-                      icon: Icons.account_tree_rounded,
-                      accent: const Color(0xFF5B55C9),
-                      accentSoft: const Color(0xFFECE9FF),
-                      tag: 'STEM',
-                      onTapWithRect: (rect, point) => _go(AppDest.stem, rect),
-                    ),
-                    _ToolTile(
-                      title: '文件转换',
-                      subtitle: '视频转音频 · 格式转换',
-                      icon: Icons.swap_horiz_rounded,
-                      accent: const Color(0xFF546E8A),
-                      accentSoft: const Color(0xFFE9F0F7),
-                      tag: 'CONV',
-                      onTapWithRect: (rect, point) => _go(AppDest.convert, rect),
-                    ),
-                  ],
-                ),
-                _ToolSection(
-                  title: '创作 · 编曲',
-                  subtitle: 'MIDI 编曲与 AI 哼唱创作',
-                  children: [
-                    _ToolTile(
-                      title: '编曲',
-                      subtitle: '77 种音色 · 卷帘 · 力度/颤音/滑音',
-                      icon: Icons.piano_rounded,
-                      accent: const Color(0xFFB04E7A),
-                      accentSoft: const Color(0xFFFCEAF2),
-                      tag: 'MIDI',
-                      onTapWithRect: (rect, point) => _go(AppDest.composer, rect),
-                    ),
-                    _ToolTile(
-                      title: '哼作(Beta)',
-                      subtitle: '哼唱转谱 · 曲风情绪编配 · 多轨 MIDI',
-                      icon: Icons.record_voice_over_rounded,
-                      accent: const Color(0xFF1D8F8A),
-                      accentSoft: const Color(0xFFE3F5F4),
-                      tag: 'HUM',
-                      onTapWithRect: (rect, point) => _go(AppDest.humComposer, rect),
-                    ),
-                  ],
-                ),
-                _ToolSection(
-                  title: '剪辑 · 混音',
-                  subtitle: '单轨 / 多轨编辑与拼接',
-                  children: [
-                    _ToolTile(
-                      title: '音频处理',
-                      subtitle: '单轨剪辑 · 变调 · EQ · 修复',
-                      icon: Icons.tune_rounded,
-                      accent: const Color(0xFF1C8F8C),
-                      accentSoft: const Color(0xFFE2F4F2),
-                      tag: 'EDIT',
-                      onTapWithRect: (rect, point) => _go(AppDest.process, rect),
-                    ),
-                    _ToolTile(
-                      title: '多轨处理',
-                      subtitle: '多轨剪辑 · 混音 · 多声道导出',
-                      icon: Icons.graphic_eq_rounded,
-                      accent: const Color(0xFF5B55C9),
-                      accentSoft: const Color(0xFFECE9FF),
-                      tag: 'MIX',
-                      onTapWithRect: (rect, point) => _go(AppDest.multiProcess, rect),
-                    ),
-                    _ToolTile(
-                      title: '拼接台',
-                      subtitle: '多 take 挑段拼接 · 自动交叉淡化',
-                      icon: Icons.call_split_rounded,
-                      accent: const Color(0xFF7A5AC8),
-                      accentSoft: const Color(0xFFEFEAFF),
-                      tag: 'COMP',
-                      onTapWithRect: (rect, point) => _go(AppDest.comping, rect),
-                    ),
-                  ],
-                ),
-                _ToolSection(
-                  title: '工具 · 检测',
-                  subtitle: '乐器工具与听音检测',
-                  children: [
-                    _ToolTile(
-                      title: '调音器',
-                      subtitle: '十二平均律 · 多乐器 · 自定义 A4',
-                      icon: Icons.ssid_chart_rounded,
-                      accent: const Color(0xFF3E8E5E),
-                      accentSoft: const Color(0xFFE6F4EC),
-                      tag: 'TUNE',
-                      onTapWithRect: (rect, point) => _go(AppDest.tuner, rect),
-                    ),
-                    _ToolTile(
-                      title: '节拍器',
-                      subtitle: '后台播放 · 拍号/细分 · Tap 测速',
-                      icon: Icons.timer_outlined,
-                      accent: const Color(0xFFC2603E),
-                      accentSoft: const Color(0xFFFFEEDF),
-                      tag: 'BEAT',
-                      onTapWithRect: (rect, point) => _go(AppDest.metronome, rect),
-                    ),
-                    _ToolTile(
-                      title: '和声检测',
-                      subtitle: '和弦识别 · 调性分析 · 录音比对',
-                      icon: Icons.queue_music_rounded,
-                      accent: const Color(0xFFB06A1E),
-                      accentSoft: const Color(0xFFFFF1DC),
-                      tag: 'CHORD',
-                      onTapWithRect: (rect, point) => _go(AppDest.harmony, rect),
-                    ),
-                    _ToolTile(
-                      title: '扒谱器',
-                      subtitle: '听音记谱 · 钢琴卷帘 · 存编曲/MIDI',
-                      icon: Icons.assignment_outlined,
-                      accent: const Color(0xFF2A7B9B),
-                      accentSoft: const Color(0xFFE3F3FA),
-                      tag: 'SCORE',
-                      onTapWithRect: (rect, point) => _go(AppDest.transcriber, rect),
-                    ),
-                  ],
-                ),
-                _ToolSection(
-                  title: '设置 · 关于',
-                  subtitle: '偏好设置与版本信息',
-                  children: [
-                    _ToolTile(
-                      title: '设置',
-                      subtitle: '主题色系 · 夜间模式 · 应用图标',
-                      icon: Icons.settings_rounded,
-                      accent: const Color(0xFF5F6B7A),
-                      accentSoft: const Color(0xFFEEF2F6),
-                      tag: 'SET',
-                      onTap: _openSettings,
-                    ),
-                  ],
-                ),
+                ..._sections(),
                 const SizedBox(height: 14),
                 _AboutEntryCard(onTap: _openAbout),
               ],
@@ -368,19 +256,31 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+/// 首页工作台卡片描述（供 [_HomeScreenState._sections] 按分组生成）。
+class _TileSpec {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final String tag;
+  final int? dest;
+  final VoidCallback? onTap;
+  const _TileSpec(this.title, this.subtitle, this.icon, this.tag, {this.dest, this.onTap});
+}
+
 /// 首页分区：标题 + 自适应列数的工作台网格。
 class _ToolSection extends StatelessWidget {
   final String title;
   final String subtitle;
+  final Color? accent;
   final List<Widget> children;
-  const _ToolSection({required this.title, required this.subtitle, required this.children});
+  const _ToolSection({required this.title, required this.subtitle, this.accent, required this.children});
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(title: title, subtitle: subtitle, padding: const EdgeInsets.fromLTRB(2, 20, 2, 9)),
+        SectionHeader(title: title, subtitle: subtitle, accent: accent, padding: const EdgeInsets.fromLTRB(2, 20, 2, 9)),
         LayoutBuilder(
           builder: (context, constraints) {
             final w = constraints.maxWidth;
