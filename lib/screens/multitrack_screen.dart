@@ -521,6 +521,51 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
     }
   }
 
+  /// 对指定音轨整轨做一键降噪（自适应谱减，可撤销；不改变时长，clip 引用保持有效）。
+  Future<void> _oneTapDenoiseTrack(Map<String, dynamic> track) async {
+    if (_busy) return;
+    final res = await _runEdit({
+      'op': 'denoise',
+      'trackId': track['id'],
+      'strength': 50.0,
+      'selectionOnly': false,
+    });
+    if (res['ok'] == true) {
+      _snack('已对「${track['name'] ?? '音轨'}」一键降噪（可撤销）');
+    }
+  }
+
+  /// 对指定音轨做整轨人声 / 伴奏分离（Mid/Side 中央提取，二选一，可撤销）。
+  Future<void> _vocalSepTrack(Map<String, dynamic> track) async {
+    if (_busy) return;
+    final mode = await showStudioSheet<String>(
+      context,
+      title: '人声 / 伴奏分离',
+      subtitle: 'Mid/Side 中央提取（需立体声）：保留中央人声，或去除中央、保留两侧伴奏',
+      maxHeightFactor: 0.5,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 12, 16, 26),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          StudioButton(label: '提取人声', icon: Icons.record_voice_over_rounded, primary: true, onTap: () => Navigator.pop(context, 'vocals')),
+          SizedBox(height: 8),
+          StudioButton(label: '提取伴奏', icon: Icons.music_note_rounded, onTap: () => Navigator.pop(context, 'accompaniment')),
+        ]),
+      ),
+    );
+    if (mode == null || !mounted) return;
+    final res = await _runEdit({
+      'op': 'vocalsep',
+      'mode': mode,
+      'trackId': track['id'],
+      'selectionOnly': false,
+    });
+    if (res['ok'] == true) {
+      _snack(mode == 'vocals'
+          ? '已对「${track['name'] ?? '音轨'}」提取人声（可撤销）'
+          : '已对「${track['name'] ?? '音轨'}」提取伴奏（可撤销）');
+    }
+  }
+
   void _zoomBy(double factor) {
     final avail = math.max(80.0, _stageW - _leftW);
     final center = _playhead.clamp(_scrollSec, _scrollSec + avail / _pxPerSec).toDouble();
@@ -1342,6 +1387,20 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
               const SizedBox(width: 6),
               Expanded(child: StudioChip(label: '独奏 Solo', active: track['solo'] == true, accent: StudioColors.amber, onTap: () => _toggleTrackFlag(track, 'solo'))),
             ]),
+            const SizedBox(height: 6),
+            StudioButton(
+              label: '一键降噪（整轨）',
+              icon: Icons.noise_control_off_rounded,
+              color: StudioColors.green,
+              onTap: _busy ? null : () => _oneTapDenoiseTrack(track),
+            ),
+            const SizedBox(height: 6),
+            StudioButton(
+              label: '人声 / 伴奏分离（整轨）',
+              icon: Icons.record_voice_over_rounded,
+              color: StudioColors.teal,
+              onTap: _busy ? null : () => _vocalSepTrack(track),
+            ),
             const SizedBox(height: 8),
             Text('提示：音轨的增益/声像会参与混音与多声道导出；单轨精修会把处理后的 PCM 写回本轨，原多轨工程可撤销。',
                 style: TextStyle(fontSize: 10.5, color: StudioColors.muted, height: 1.5)),

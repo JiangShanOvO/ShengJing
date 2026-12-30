@@ -334,7 +334,11 @@ Map<String, dynamic> defaultEffectChain() => <String, dynamic>{
         'truePeak': true, 'inputGainDb': 0.0,
       },
       'chorus': <String, dynamic>{'enabled': false, 'mix': 25.0, 'depthMs': 3.0, 'delayMs': 12.0, 'rateHz': 0.8},
-      'reverb': <String, dynamic>{'enabled': false, 'mix': 20.0, 'decaySec': 1.6, 'preDelayMs': 0.0, 'damping': 40.0},
+      'reverb': <String, dynamic>{'enabled': false, 'mix': 20.0, 'decaySec': 1.6, 'preDelayMs': 0.0, 'damping': 40.0, 'size': 0.5, 'dryDb': 0.0, 'wetDb': 0.0},
+  'distortion': <String, dynamic>{'enabled': false, 'drive': 30.0, 'tone': 50.0, 'mix': 100.0, 'mode': 'soft'},
+  'delay': <String, dynamic>{'enabled': false, 'timeMs': 300.0, 'feedback': 30.0, 'mix': 25.0},
+  'tremolo': <String, dynamic>{'enabled': false, 'rateHz': 5.0, 'depth': 60.0},
+  'phaser': <String, dynamic>{'enabled': false, 'rateHz': 0.5, 'depth': 70.0, 'feedback': 40.0, 'mix': 40.0, 'stages': 4.0},
       'normalize': <String, dynamic>{'enabled': false, 'targetDb': -1.0},
     };
 

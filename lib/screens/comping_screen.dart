@@ -96,7 +96,7 @@ class _CompingScreenState extends State<CompingScreen> {
                         borderRadius: BorderRadius.circular(12),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(12),
-                          onTap: () => Navigator.pop(ctx, p['id']?.toString() ?? ''),
+                          onTap: () => Navigator.pop(ctx, p['folder']?.toString() ?? ''),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                             child: Row(children: [
@@ -140,7 +140,7 @@ class _CompingScreenState extends State<CompingScreen> {
       if (!mounted) return;
       if (r['ok'] != true) throw Exception(r['error']?.toString() ?? '创建失败');
       _setBusy(false);
-      await _openProject(r['id']?.toString() ?? '');
+      await _openProject(r['folder']?.toString() ?? '');
     } catch (e) {
       if (mounted) {
         _setBusy(false);
@@ -149,11 +149,11 @@ class _CompingScreenState extends State<CompingScreen> {
     }
   }
 
-  Future<void> _openProject(String pid) async {
-    if (pid.isEmpty) return;
+  Future<void> _openProject(String folder) async {
+    if (folder.isEmpty) return;
     _setBusy(true, '正在读取多轨工程…');
     try {
-      final r = await _bridge.openProject(pid);
+      final r = await _bridge.openProject(folder);
       if (!mounted) return;
       if (r['ok'] != true) throw Exception(r['error']?.toString() ?? '打开失败');
       final tracks = (r['tracks'] as List? ?? const []).whereType<Map>().toList();
@@ -168,7 +168,7 @@ class _CompingScreenState extends State<CompingScreen> {
       }
       if (takes.isEmpty) throw Exception('工程里没有可用的音轨');
       setState(() {
-        _pid = pid;
+        _pid = r['id']?.toString() ?? '';
         _name = r['name']?.toString() ?? '';
         _takes = takes;
         _dur = maxDur;

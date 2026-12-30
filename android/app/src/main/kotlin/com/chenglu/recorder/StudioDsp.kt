@@ -643,13 +643,18 @@ object StudioDsp {
             }
         }
 
-        // 11) 混响（Schroeder + 预延迟/阻尼参数）
+        // 11) 混响（Schroeder + 预延迟/阻尼/房间大小/独立干湿增益）
         val rv = sub(chain, "reverb")
         if (rv != null && bool(rv, "enabled", false)) {
             val mix = (num(rv, "mix", 20.0) / 100.0).coerceIn(0.0, 1.0)
             val decaySec = num(rv, "decaySec", 1.6).coerceIn(0.1, 10.0)
             val preDelay = (num(rv, "preDelayMs", 0.0) * rate / 1000.0).toInt().coerceIn(0, rate)
             val damp = (num(rv, "damping", 40.0) / 100.0).coerceIn(0.0, 1.0)
+            val size = num(rv, "size", 0.5).coerceIn(0.1, 1.0)
+            val dryDb = num(rv, "dryDb", 0.0).coerceIn(-60.0, 6.0)
+            val wetDb = num(rv, "wetDb", 0.0).coerceIn(-60.0, 6.0)
+            val dryGain = 10.0.pow(dryDb / 20.0)
+            val wetGain = 10.0.pow(wetDb / 20.0)
             for (c in 0 until channels) {
                 var dry = chans[c]
                 if (preDelay > 0) {
@@ -657,14 +662,106 @@ object StudioDsp {
                     for (i in preDelay until frames) shifted[i] = dry[i - preDelay]
                     dry = shifted
                 }
-                val wet = schroeder(dry, rate, decaySec, 1.0, c)
+                val wet = schroeder(dry, rate, decaySec, size, c)
                 // 高频阻尼：一阶低通平滑
                 if (damp > 0.01) {
                     val a = (1.0 - damp * 0.85).toFloat()
                     var z = 0f
                     for (i in 0 until frames) { z = a * z + (1 - a) * wet[i]; wet[i] = z }
                 }
-                for (i in 0 until frames) chans[c][i] = (chans[c][i] * (1 - mix) + wet[i] * mix).toFloat().coerceIn(-2f, 2f)
+                for (i in 0 until frames) chans[c][i] = (chans[c][i] * dryGain * (1 - mix) + wet[i] * wetGain * mix).toFloat().coerceIn(-2f, 2f)
+            }
+        }
+
+        // 失真 / 过载（soft=tanh 软削波 / hard=硬削波 / overdrive=温和过载；drive 驱动、tone 高频衰减、mix 干湿）
+        val dist = sub(chain, "distortion")
+        if (dist != null && bool(dist, "enabled", false)) {
+            val drive = (num(dist, "drive", 30.0) / 100.0).coerceIn(0.0, 1.0)
+            val tone = (num(dist, "tone", 50.0) / 100.0).coerceIn(0.0, 1.0)
+            val mix = (num(dist, "mix", 100.0) / 100.0).coerceIn(0.0, 1.0)
+            val mode = str(dist, "mode", "soft")
+            val g = 1.0 + drive * 12.0
+            for (c in 0 until channels) {
+                val dry = chans[c].copyOf()
+                if (tone < 0.999) {
+                    val a = tone.coerceIn(0.04, 0.999).toFloat()
+                    var z = 0f
+                    for (i in 0 until frames) { z = a * z + (1 - a) * dry[i]; dry[i] = z }
+                }
+                for (i in 0 until frames) {
+                    var v = (dry[i] * g).toDouble()
+                    v = when (mode) {
+                        "hard" -> v.coerceIn(-1.0, 1.0)
+                        "overdrive" -> v / (1.0 + abs(v))
+                        else -> kotlin.math.tanh(v)
+                    }
+                    chans[c][i] = (chans[c][i] * (1 - mix).toFloat() + v * mix).toFloat().coerceIn(-2f, 2f)
+                }
+            }
+        }
+
+        // 延迟 / 回声（timeMs 延迟、feedback 反馈、mix 干湿）
+        val dly = sub(chain, "delay")
+        if (dly != null && bool(dly, "enabled", false)) {
+            val timeMs = num(dly, "timeMs", 300.0).coerceIn(20.0, 2000.0)
+            val feedback = (num(dly, "feedback", 30.0) / 100.0).coerceIn(0.0, 0.95)
+            val mix = (num(dly, "mix", 25.0) / 100.0).coerceIn(0.0, 1.0)
+            val dSamples = (timeMs * rate / 1000.0).roundToInt().coerceAtLeast(1)
+            for (c in 0 until channels) {
+                val buf = FloatArray(dSamples + 1)
+                var pos = 0
+                for (f in 0 until frames) {
+                    val inV = chans[c][f]
+                    val delayed = buf[pos]
+                    buf[pos] = (inV + delayed * feedback).toFloat().coerceIn(-2f, 2f)
+                    chans[c][f] = (inV * (1 - mix).toFloat() + delayed * mix.toFloat()).coerceIn(-2f, 2f)
+                    pos = (pos + 1) % buf.size
+                }
+            }
+        }
+
+        // 颤音（幅度 LFO 调制）
+        val trem = sub(chain, "tremolo")
+        if (trem != null && bool(trem, "enabled", false)) {
+            val rateHz = num(trem, "rateHz", 5.0).coerceIn(0.1, 20.0)
+            val depth = (num(trem, "depth", 60.0) / 100.0).coerceIn(0.0, 1.0)
+            for (f in 0 until frames) {
+                val lfo = (1.0 - depth * 0.5 * (1.0 - sin(TWO_PI * rateHz * f / rate))).toFloat()
+                for (c in 0 until channels) chans[c][f] = (chans[c][f] * lfo).toFloat()
+            }
+        }
+
+        // 相位（多级一阶全通 + LFO 扫频；stages 级数、feedback 反馈、mix 干湿）
+        val ph = sub(chain, "phaser")
+        if (ph != null && bool(ph, "enabled", false)) {
+            val rateHz = num(ph, "rateHz", 0.5).coerceIn(0.05, 5.0)
+            val depth = (num(ph, "depth", 70.0) / 100.0).coerceIn(0.0, 1.0)
+            val feedback = (num(ph, "feedback", 40.0) / 100.0).coerceIn(0.0, 0.9)
+            val mix = (num(ph, "mix", 40.0) / 100.0).coerceIn(0.0, 1.0)
+            val stages = num(ph, "stages", 4.0).toInt().coerceIn(2, 12)
+            val centerHz = 900.0
+            val sweepHz = 700.0 * depth
+            for (c in 0 until channels) {
+                val dry = chans[c].copyOf()
+                val zIn = DoubleArray(stages)
+                val zOut = DoubleArray(stages)
+                var fb = 0.0
+                for (f in 0 until frames) {
+                    val lfo = (sin(TWO_PI * rateHz * f / rate) + 1.0) * 0.5
+                    val fc = (centerHz - sweepHz + 2.0 * sweepHz * lfo).coerceIn(80.0, rate * 0.45)
+                    val w = 2.0 * PI * fc / rate
+                    val t = kotlin.math.tan(w / 2.0)
+                    val alpha = (1.0 - t) / (1.0 + t)
+                    var x = dry[f] + fb * feedback
+                    for (s in 0 until stages) {
+                        val y = alpha * x + zIn[s] - alpha * zOut[s]
+                        zIn[s] = x
+                        zOut[s] = y
+                        x = y
+                    }
+                    fb = x
+                    chans[c][f] = (dry[f] * (1 - mix).toFloat() + x.toFloat() * mix.toFloat()).coerceIn(-2f, 2f)
+                }
             }
         }
 
@@ -881,10 +978,10 @@ object StudioDsp {
         return out
     }
 
-    private fun schroeder(dry: FloatArray, rate: Int, decaySec: Double, mix: Double, channel: Int): FloatArray {
+    private fun schroeder(dry: FloatArray, rate: Int, decaySec: Double, size: Double, channel: Int): FloatArray {
         val n = dry.size
-        val combBase = intArrayOf(1116, 1188, 1277, 1356).map { (it * rate / 44100.0).toInt().coerceAtLeast(32) }
-        val apBase = intArrayOf(225, 556).map { (it * rate / 44100.0).toInt().coerceAtLeast(16) }
+        val combBase = intArrayOf(1116, 1188, 1277, 1356).map { (it * size * rate / 44100.0).toInt().coerceAtLeast(32) }
+        val apBase = intArrayOf(225, 556).map { (it * size * rate / 44100.0).toInt().coerceAtLeast(16) }
         val combs = Array(4) { i ->
             val len = combBase[i] + channel * 23
             FloatArray(len) to DoubleArray(len)
@@ -916,7 +1013,7 @@ object StudioDsp {
                 acc = y
             }
             wetSum += acc
-            out[i] = (x * (1 - mix) + acc * mix).toFloat().coerceIn(-1f, 1f)
+            out[i] = acc.toFloat().coerceIn(-1f, 1f)
         }
         return out
     }

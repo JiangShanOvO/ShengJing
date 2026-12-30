@@ -663,6 +663,39 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     }
   }
 
+  /// 一键降噪：自适应谱减，自动取整段最安静的 8 帧估计噪声底，标准强度一键完成，可撤销。
+  Future<void> _oneTapDenoise() async {
+    if (_busy) return;
+    final res = await _runEdit({'op': 'denoise', 'strength': 50.0, 'selectionOnly': false});
+    if (res['ok'] == true) {
+      _snack('已一键降噪（自适应谱减，可撤销）');
+    }
+  }
+
+  /// 人声 / 伴奏分离：Mid/Side 中央提取，二选一，可撤销。
+  Future<void> _vocalSeparation() async {
+    if (_busy) return;
+    final mode = await showStudioSheet<String>(
+      context,
+      title: '人声 / 伴奏分离',
+      subtitle: 'Mid/Side 中央提取（需立体声）：保留中央人声，或去除中央、保留两侧伴奏',
+      maxHeightFactor: 0.46,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(16, 12, 16, 26),
+        shrinkWrap: true,
+        children: [
+          _clipTile(Icons.record_voice_over_rounded, '提取人声', '保留中央人声，减弱两侧乐器 / 伴奏', () => Navigator.pop(context, 'vocals')),
+          _clipTile(Icons.music_note_rounded, '提取伴奏', '去除中央人声，保留两侧乐器 / 伴奏', () => Navigator.pop(context, 'accompaniment')),
+        ],
+      ),
+    );
+    if (mode == null || !mounted) return;
+    final res = await _runEdit({'op': 'vocalsep', 'mode': mode, 'selectionOnly': false});
+    if (res['ok'] == true) {
+      _snack(mode == 'vocals' ? '已提取人声（可撤销）' : '已提取伴奏（可撤销）');
+    }
+  }
+
   // -------------------------------------------------------------------------
   // 频谱与音高数据
   // -------------------------------------------------------------------------
@@ -1966,6 +1999,8 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
         child: Row(children: [
           _toolBtn('剪辑', Icons.content_cut_rounded, _openClipSheet, StudioColors.cyan, compact: compact),
           _toolBtn('修复', Icons.healing_rounded, _openRepairMenu, StudioColors.green, compact: compact),
+          _toolBtn('降噪', Icons.noise_control_off_rounded, _oneTapDenoise, StudioColors.green, compact: compact),
+          _toolBtn('人声', Icons.record_voice_over_rounded, _vocalSeparation, StudioColors.teal, compact: compact),
           _toolBtn('效果机架', Icons.tune_rounded, _openRackSheet, StudioColors.violet, compact: compact),
           _toolBtn('EQ', Icons.equalizer_rounded, _openEqSheet, StudioColors.amber, compact: compact),
           _toolBtn('音高', Icons.music_note_rounded, () => _switchView(_viewPitch), StudioColors.teal, compact: compact),
@@ -2332,7 +2367,11 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     {'key': 'gate', 'title': 'Gate 噪声门 / 扩展器', 'sub': '阈值/范围/比例/保持/迟滞', 'icon': Icons.sensor_door_rounded, 'color': StudioColors.cyan},
     {'key': 'limiter', 'title': 'Limiter 限幅 / 真峰值保护', 'sub': 'Ceiling / 前视 / 释放 / True Peak', 'icon': Icons.vertical_align_top_rounded, 'color': StudioColors.coral},
     {'key': 'chorus', 'title': 'Chorus 合唱 / 镶边', 'sub': '速率 / 深度 / 延迟 / 混合', 'icon': Icons.gesture_rounded, 'color': StudioColors.violet},
-    {'key': 'reverb', 'title': 'Reverb 混响', 'sub': '衰减 / 预延迟 / 阻尼 / 混合', 'icon': Icons.blur_on_rounded, 'color': StudioColors.violet},
+    {'key': 'reverb', 'title': 'Reverb 混响', 'sub': '衰减 / 预延迟 / 阻尼 / 干湿', 'icon': Icons.blur_on_rounded, 'color': StudioColors.violet},
+    {'key': 'distortion', 'title': 'Distortion 失真 / 过载', 'sub': '软削波 / 硬削波 / 过载 · 驱动 / 音色', 'icon': Icons.graphic_eq_rounded, 'color': StudioColors.coral},
+    {'key': 'delay', 'title': 'Delay 延迟 / 回声', 'sub': '延迟时间 / 反馈 / 干湿', 'icon': Icons.more_time_rounded, 'color': StudioColors.cyan},
+    {'key': 'tremolo', 'title': 'Tremolo 颤音', 'sub': '幅度 LFO 调制 · 速率 / 深度', 'icon': Icons.waves_rounded, 'color': StudioColors.teal},
+    {'key': 'phaser', 'title': 'Phaser 相位', 'sub': '移相扫频 · 级数 / 反馈 / 干湿', 'icon': Icons.cyclone_rounded, 'color': StudioColors.violet},
     {'key': 'center', 'title': '中央提取 / 立体声宽度', 'sub': 'Mid/Side 保留中央人声或扩宽声场', 'icon': Icons.surround_sound_rounded, 'color': StudioColors.teal},
     {'key': 'normalize', 'title': '峰值标准化', 'sub': '把峰值归一化到目标 dBFS', 'icon': Icons.straighten_rounded, 'color': StudioColors.green},
   ];
@@ -2682,6 +2721,15 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     );
   }
 
+  /// 混响环境预设：一键切换常见空间（size/decay/damping/preDelay/mix）。
+  static const Map<String, Map<String, double>> _reverbEnvs = {
+    '房间 Room': {'size': 0.30, 'decaySec': 0.6, 'damping': 60.0, 'preDelayMs': 5.0, 'mix': 16.0},
+    '大厅 Hall': {'size': 0.65, 'decaySec': 2.2, 'damping': 35.0, 'preDelayMs': 18.0, 'mix': 22.0},
+    '大堂/教堂 Church': {'size': 1.0, 'decaySec': 4.2, 'damping': 25.0, 'preDelayMs': 30.0, 'mix': 28.0},
+    '板式 Plate': {'size': 0.50, 'decaySec': 1.6, 'damping': 20.0, 'preDelayMs': 10.0, 'mix': 18.0},
+    '弹簧 Spring': {'size': 0.22, 'decaySec': 2.0, 'damping': 50.0, 'preDelayMs': 8.0, 'mix': 15.0},
+  };
+
   static const Map<String, List<_ParamSpec>> _moduleSpecs = {
     'dehum': [
       _ParamSpec('harmonics', '谐波数量 Harmonics', 1, 12, 0, '', '基频及其整数倍 Notch'),
@@ -2735,10 +2783,34 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       _ParamSpec('mix', '混合 Mix', 0, 100, 0, '%', ''),
     ],
     'reverb': [
-      _ParamSpec('decaySec', '衰减 Decay', 0.1, 10, 1, ' s', ''),
-      _ParamSpec('preDelayMs', '预延迟 Pre-delay', 0, 250, 0, ' ms', ''),
-      _ParamSpec('damping', '高频阻尼 Damping', 0, 100, 0, '%', ''),
-      _ParamSpec('mix', '混合 Mix', 0, 100, 0, '%', ''),
+      _ParamSpec('decaySec', '衰减 Decay', 0.1, 10, 1, ' s', 'RT60 混响尾长'),
+      _ParamSpec('preDelayMs', '预延迟 Pre-delay', 0, 250, 0, ' ms', '干声与早期反射之间的间隔'),
+      _ParamSpec('size', '房间大小 Size', 0.1, 1.0, 2, '', '小=近场/房间，大=大堂/教堂'),
+      _ParamSpec('damping', '高频阻尼 Damping', 0, 100, 0, '%', '越大高频衰减越快、音色越暖'),
+      _ParamSpec('mix', '混合 Mix', 0, 100, 0, '%', '干湿总比例'),
+      _ParamSpec('dryDb', '干声 Dry', -60, 6, 1, ' dB', '原始信号电平'),
+      _ParamSpec('wetDb', '湿声 Wet', -60, 6, 1, ' dB', '混响信号电平'),
+    ],
+    'distortion': [
+      _ParamSpec('drive', '驱动 Drive', 0, 100, 0, '%', '失真量，越大越烈'),
+      _ParamSpec('tone', '音色 Tone', 0, 100, 0, '%', '越小高频越暗'),
+      _ParamSpec('mix', '混合 Mix', 0, 100, 0, '%', '干湿比例'),
+    ],
+    'delay': [
+      _ParamSpec('timeMs', '延迟时间 Time', 20, 2000, 0, ' ms', '回声间隔'),
+      _ParamSpec('feedback', '反馈 Feedback', 0, 95, 0, '%', '回声重复次数'),
+      _ParamSpec('mix', '混合 Mix', 0, 100, 0, '%', '干湿比例'),
+    ],
+    'tremolo': [
+      _ParamSpec('rateHz', '速率 Rate', 0.1, 20, 1, ' Hz', '音量起伏速度'),
+      _ParamSpec('depth', '深度 Depth', 0, 100, 0, '%', '起伏幅度'),
+    ],
+    'phaser': [
+      _ParamSpec('rateHz', '速率 Rate', 0.05, 5, 2, ' Hz', '扫频速度'),
+      _ParamSpec('depth', '深度 Depth', 0, 100, 0, '%', '扫频范围'),
+      _ParamSpec('feedback', '反馈 Feedback', 0, 90, 0, '%', '谐振强度'),
+      _ParamSpec('mix', '混合 Mix', 0, 100, 0, '%', '干湿比例'),
+      _ParamSpec('stages', '级数 Stages', 2, 12, 0, '', '移相阶数，越高越浓'),
     ],
     'center': [
       _ParamSpec('centerGain', '中央 Mid 增益', 0, 2, 2, '×', '1.0=保留中央，0=去除中央'),
@@ -2829,6 +2901,62 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
                 sub['truePeak'] = v;
                 sync();
               }),
+            if (key == 'reverb') ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text('环境预设', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: StudioColors.soft)),
+              ),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final e in _reverbEnvs.entries)
+                  StudioChip(
+                    label: e.key,
+                    accent: color,
+                    onTap: () {
+                      e.value.forEach((k, v) => sub[k] = v);
+                      sync();
+                    },
+                  ),
+              ]),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(child: Text('自定义预设', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: StudioColors.soft))),
+                TextButton.icon(
+                  onPressed: () => _saveReverbPreset(ctx, sub),
+                  icon: const Icon(Icons.bookmark_add_rounded, size: 16),
+                  label: const Text('保存当前'),
+                ),
+                TextButton.icon(
+                  onPressed: () async {
+                    Navigator.pop(ctx);
+                    if (mounted) await _openPresetSheet();
+                  },
+                  icon: const Icon(Icons.bookmarks_rounded, size: 16),
+                  label: const Text('预设库'),
+                ),
+              ]),
+              const SizedBox(height: 2),
+            ],
+            if (key == 'distortion')
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(children: [
+                  Text('模式：', style: TextStyle(fontSize: 11.5, color: StudioColors.soft)),
+                  StudioChip(label: '软削波 Soft', active: (sub['mode']?.toString() ?? 'soft') == 'soft', onTap: () {
+                    sub['mode'] = 'soft';
+                    sync();
+                  }),
+                  const SizedBox(width: 6),
+                  StudioChip(label: '硬削波 Hard', active: sub['mode'] == 'hard', onTap: () {
+                    sub['mode'] = 'hard';
+                    sync();
+                  }),
+                  const SizedBox(width: 6),
+                  StudioChip(label: '过载 Overdrive', active: sub['mode'] == 'overdrive', onTap: () {
+                    sub['mode'] = 'overdrive';
+                    sync();
+                  }),
+                ]),
+              ),
             if (specs.isEmpty)
               Padding(padding: const EdgeInsets.symmetric(vertical: 18), child: Text('该模块暂无额外参数', style: TextStyle(fontSize: 12, color: StudioColors.muted))),
             ...specs.map((s) {
@@ -2886,6 +3014,24 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
         );
       }),
     );
+  }
+
+  /// 把当前混响参数保存为命名预设（只保存 reverb 模块，其余模块保持旁路）。
+  Future<void> _saveReverbPreset(BuildContext ctx, Map<String, dynamic> sub) async {
+    final name = await showRenameDialog(ctx, '', title: '混响预设名称');
+    if (name == null || name.trim().isEmpty) return;
+    final chain = defaultEffectChain();
+    final rv = Map<String, dynamic>.from(sub);
+    rv['size'] = dblOf(rv['size'], 0.5);
+    rv['dryDb'] = dblOf(rv['dryDb'], 0.0);
+    rv['wetDb'] = dblOf(rv['wetDb'], 0.0);
+    chain['reverb'] = rv;
+    try {
+      await _bridge.savePreset(name.trim(), '混响预设', chain);
+      if (mounted) _snack('已保存混响预设「${name.trim()}」');
+    } catch (e) {
+      if (mounted) _snack(friendlyError(e, fallback: '保存预设失败'));
+    }
   }
 
   Widget _switchRow(String label, bool value, ValueChanged<bool> onChanged) {

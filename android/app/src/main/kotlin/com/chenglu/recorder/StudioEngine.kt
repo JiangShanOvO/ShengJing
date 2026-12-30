@@ -2598,6 +2598,52 @@ private class PitchEv {
                 track.pcm = splice(track.pcm, ch, s, e, seg)
                 return finishEdit(p)
             }
+            "denoise" -> {
+                // 一键降噪：自适应谱减（自动取最安静 8 帧估计噪声底），strength 0–100。
+                val strength = (args["strength"] as? Number)?.toDouble() ?: 50.0
+                val selOnly = args["selectionOnly"] == true
+                val (s, e) = rangeFrames(total, args, rate, selOnly)
+                var seg = track.pcm.copyOfRange(s * ch, e * ch)
+                val reductionDb = (strength * 0.36).coerceIn(3.0, 36.0)
+                seg = StudioDsp.applyChain(seg, ch, rate, mapOf(
+                    "denoise" to mapOf(
+                        "enabled" to true,
+                        "mode" to "adaptive",
+                        "strength" to strength,
+                        "reductionDb" to reductionDb,
+                        "floorDb" to -42.0,
+                        "smooth" to 62.0,
+                        "mix" to 100.0,
+                    )
+                ))
+                // 选区处理边缘做 3ms 微淡入淡出，避免衔接爆音
+                if (s > 0 || e < total) {
+                    val edge = min(seg.size / ch / 4, (rate * 0.003).roundToInt().coerceAtLeast(1))
+                    if (edge > 1) seg = StudioDsp.fadePcm(seg, ch, edge, edge)
+                }
+                pushUndo(p)
+                track.pcm = splice(track.pcm, ch, s, e, seg)
+                return finishEdit(p)
+            }
+            "vocalsep" -> {
+                // 人声 / 伴奏二选一（Mid/Side 中央提取）。mode: "vocals" 保留中央人声 | "accompaniment" 去除中央、保留两侧伴奏。
+                if (ch != 2) throw IllegalStateException("人声分离需要立体声音频（双声道）")
+                val mode = args["mode"]?.toString() ?: "vocals"
+                val (cg, sg) = if (mode == "accompaniment") 0.0 to 1.0 else 1.0 to 0.0
+                val selOnly = args["selectionOnly"] == true
+                val (s, e) = rangeFrames(total, args, rate, selOnly)
+                var seg = track.pcm.copyOfRange(s * ch, e * ch)
+                seg = StudioDsp.applyChain(seg, ch, rate, mapOf(
+                    "center" to mapOf("enabled" to true, "centerGain" to cg, "sideGain" to sg)
+                ))
+                if (s > 0 || e < total) {
+                    val edge = min(seg.size / ch / 4, (rate * 0.003).roundToInt().coerceAtLeast(1))
+                    if (edge > 1) seg = StudioDsp.fadePcm(seg, ch, edge, edge)
+                }
+                pushUndo(p)
+                track.pcm = splice(track.pcm, ch, s, e, seg)
+                return finishEdit(p)
+            }
             "addMarker" -> {
                 val atSec = (args["atSec"] as? Number)?.toDouble() ?: 0.0
                 val dur = total.toDouble() / rate
@@ -3545,7 +3591,11 @@ private class PitchEv {
         "gate" to linkedMapOf("enabled" to false, "thresholdDb" to -45.0, "rangeDb" to -40.0, "ratio" to 2.0, "attackMs" to 2.0, "holdMs" to 50.0, "releaseMs" to 120.0, "hysteresisDb" to 3.0),
         "limiter" to linkedMapOf("enabled" to false, "ceilingDb" to -1.0, "releaseMs" to 100.0, "lookaheadMs" to 4.0, "truePeak" to true, "inputGainDb" to 0.0),
         "chorus" to linkedMapOf("enabled" to false, "mix" to 25.0, "depthMs" to 3.0, "delayMs" to 12.0, "rateHz" to 0.8),
-        "reverb" to linkedMapOf("enabled" to false, "mix" to 20.0, "decaySec" to 1.6, "preDelayMs" to 0.0, "damping" to 40.0),
+        "reverb" to linkedMapOf("enabled" to false, "mix" to 20.0, "decaySec" to 1.6, "preDelayMs" to 0.0, "damping" to 40.0, "size" to 0.5, "dryDb" to 0.0, "wetDb" to 0.0),
+        "distortion" to linkedMapOf("enabled" to false, "drive" to 30.0, "tone" to 50.0, "mix" to 100.0, "mode" to "soft"),
+        "delay" to linkedMapOf("enabled" to false, "timeMs" to 300.0, "feedback" to 30.0, "mix" to 25.0),
+        "tremolo" to linkedMapOf("enabled" to false, "rateHz" to 5.0, "depth" to 60.0),
+        "phaser" to linkedMapOf("enabled" to false, "rateHz" to 0.5, "depth" to 70.0, "feedback" to 40.0, "mix" to 40.0, "stages" to 4.0),
         "normalize" to linkedMapOf("enabled" to false, "targetDb" to -1.0),
     )
 

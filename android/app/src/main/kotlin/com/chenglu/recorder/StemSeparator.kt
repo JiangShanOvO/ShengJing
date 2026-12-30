@@ -57,8 +57,9 @@ object StemModel {
         // 实测关闭图优化后峰值降到 ~1.8GB（2 线程），推理结果完全一致，仅略慢
         // （~4.8s/块 ≈ 1.6x 实时，仍在可接受范围）。故强制 NO_OPT。
         opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT)
-        // 线程数固定 2：4 线程峰值会升到 ~3.5GB，逼近移动端进程内存上限，风险高。
-        opts.setIntraOpNumThreads(2)
+        // 线程数固定 1：实测峰值 1 线程≈1.0GB、2 线程≈1.8GB、4 线程≈3.5GB。
+        // 真机低可用内存（约 1.9GB）下 2 线程仍可能 OOM，固定 1 线程最稳（略慢，约 0.9x 实时）。
+        opts.setIntraOpNumThreads(1)
         val s = e.createSession(modelFile.absolutePath, opts)
         env = e
         session = s
