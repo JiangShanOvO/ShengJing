@@ -320,7 +320,8 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     '扒谱器',
     '拼接台',
     '节拍器',
-    '哼作',
+    '哼作(Beta)',
+    '音源分离',
   ];
 
   @override
@@ -576,7 +577,7 @@ class _LandscapeRail extends StatelessWidget {
     _DrawerEntry(AppDest.transcriber, '扒谱', Icons.assignment_outlined),
     _DrawerEntry(AppDest.comping, '拼接', Icons.call_split_rounded),
     _DrawerEntry(AppDest.metronome, '节拍', Icons.timer_outlined),
-    _DrawerEntry(AppDest.humComposer, '哼作', Icons.record_voice_over_rounded),
+    _DrawerEntry(AppDest.humComposer, '哼作(Beta)', Icons.record_voice_over_rounded),
     _DrawerEntry(AppDest.stem, '音源分离', Icons.call_split_rounded),
   ];
 
@@ -846,7 +847,7 @@ class _AppDrawer extends StatelessWidget {
     _DrawerEntry(AppDest.transcriber, '扒谱器', Icons.assignment_outlined),
     _DrawerEntry(AppDest.comping, '拼接台', Icons.call_split_rounded),
     _DrawerEntry(AppDest.metronome, '节拍器', Icons.timer_outlined),
-    _DrawerEntry(AppDest.humComposer, '哼作', Icons.record_voice_over_rounded),
+    _DrawerEntry(AppDest.humComposer, '哼作(Beta)', Icons.record_voice_over_rounded),
     _DrawerEntry(AppDest.stem, '音源分离', Icons.call_split_rounded),
   ];
 

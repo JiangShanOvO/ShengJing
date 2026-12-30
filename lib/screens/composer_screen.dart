@@ -1209,11 +1209,12 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
     const grids = <double>[0.25, 0.5, 1.0, 2.0, 1.0 / 3.0];
     const labels = <String>['1/16 音符', '1/8 音符', '1/4 音符', '1/2 音符', '三连音 1/12'];
     final defaultGrid = _noteLen <= 0.25 ? 0.25 : (_noteLen <= 0.5 ? 0.5 : (_noteLen <= 1.0 ? 1.0 : 0.5));
+    // 可编辑状态放在 StatefulBuilder 闭包外：否则每次 setState 重建都会把选中项重置回默认值。
+    var picked = defaultGrid;
     final grid = await showModalBottomSheet<double>(
       context: context,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
-        var picked = defaultGrid;
         return Container(
           padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + MediaQuery.paddingOf(ctx).bottom),
           decoration: BoxDecoration(color: AppColors.white, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),

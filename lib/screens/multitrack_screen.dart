@@ -1103,16 +1103,19 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
   // -------------------------------------------------------------------------
   Future<void> _openTrackSheet(Map<String, dynamic> track) async {
     final tid = track['id']?.toString() ?? '';
+    // 可编辑状态声明在 StatefulBuilder 之外：builder 每次 setState 都会整体重跑，
+    // 若在闭包内用局部变量承接，任何一次调整都会在下一次重建时被重置回 track 初始值，
+    // 表现为「增益/声像滑块拉不动」「空间定位开关切不过去」。
+    double gain = dblOf(track['gainDb']);
+    double pan = dblOf(track['pan']);
+    bool spaceOn = track['spaceOn'] == true;
+    double azimuth = dblOf(track['azimuth']);
+    double distance = dblOf(track['distance']).clamp(0.0, 1.0);
     await showStudioSheet<void>(
       context,
       title: '音轨 · ${track['name'] ?? ''}',
       subtitle: '长按音轨进入此处：逐轨电平/声像/静音独奏，或进入单轨精修（EQ、修复、音高、效果机架）',
       child: StatefulBuilder(builder: (ctx, setSheet) {
-        double gain = dblOf(track['gainDb']);
-        double pan = dblOf(track['pan']);
-        bool spaceOn = track['spaceOn'] == true;
-        double azimuth = dblOf(track['azimuth']);
-        double distance = dblOf(track['distance']).clamp(0.0, 1.0);
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 26),
           shrinkWrap: true,
