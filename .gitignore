@@ -56,7 +56,9 @@ app.*.map.json
 
 # 模型权重
 # hum_v0.2_kv.onnx 走 Git LFS 纳入仓库（Apache 2.0 开源，见 .gitattributes）
-# htdemucs_fp16weights.onnx 预训练权重仅限科研用途，不随仓库分发，需按官方渠道自行获取
-android/app/src/main/assets/htdemucs_fp16weights.onnx
+# umxhq_{vocals,drums,bass,other}.onnx 为 Open-Unmix umxhq（MIT）转换的 fp16 ONNX，走 Git LFS 纳入仓库
 .remote_cmp/
 
+android/key.properties
+*.jks
+*.keystore

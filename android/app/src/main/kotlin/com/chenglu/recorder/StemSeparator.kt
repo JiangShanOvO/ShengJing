@@ -1,107 +1,312 @@
 package com.chenglu.recorder
 
-import android.content.Context
-import android.media.AudioFormat
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import android.content.Context
+import android.media.AudioFormat
+import com.chenglu.recorder.StemModel.BINS
+import com.chenglu.recorder.StemModel.CHANNELS
+import com.chenglu.recorder.StemModel.CHUNK
+import com.chenglu.recorder.StemModel.FRAMES
+import com.chenglu.recorder.StemModel.HOP
+import com.chenglu.recorder.StemModel.N_FFT
+import com.chenglu.recorder.StemModel.OVERLAP
+import com.chenglu.recorder.StemModel.SAMPLE_RATE
+import com.chenglu.recorder.StemModel.SPECTRUM_SIZE
+import com.chenglu.recorder.StemModel.STRIDE
 import java.io.File
 import java.nio.FloatBuffer
 import java.util.concurrent.Executors
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
 import org.json.JSONObject
 
 /**
- * 音源分离（HTDemucs 4-stem ONNX 端侧）。
+ * 音源分离（Open-Unmix umxhq 4-stem ONNX 端侧，MIT）。
  *
- * 模型 `htdemucs_fp16weights.onnx`（StemSplitio/htdemucs-onnx，in-graph 导出，权重 fp16、
- * 运行时 fp32）随 APK 分发，首次调用复制到 filesDir。输入固定 7.8 秒（343980 采样 @44.1kHz
- * 立体声），长音频按 stride=segment-overlap 分块 + 三角窗 overlap-add 流式写出 4 条 stem
- * （drums / bass / other / vocals）16-bit WAV，结果可直接导入为多轨工程。
+ * 4 个 stem 模型（drums / bass / other / vocals，各 ~17.8MB，fp16 存储、运行时 fp32）随 APK
+ * 分发，首次调用复制到 filesDir。模型输入为幅度谱 [1, 2, 2049, 431]（44.1kHz 立体声、
+ * n_fft=4096、hop=1024、中心填充，固定 431 帧 ≈ 9.98s），输出为该 stem 的幅度谱；
+ * 本管线用「输出幅度 / 混合幅度」作为 soft mask 乘回复数谱（复用混合相位），再 iSTFT
+ * 回到时域。长音频按固定 431 帧分块（overlap 64 帧 = 65536 采样）线性交叉淡化拼成整首，
+ * 输出 4 条 stem 16-bit 立体声 WAV，可直接导入为多轨工程。
  */
 object StemModel {
-    const val ASSET_NAME = "htdemucs_fp16weights.onnx"
-    const val MODEL_FILE = "htdemucs_fp16weights_v1.onnx"
-    const val SEGMENT = 343980          // 7.8s @ 44.1kHz
-    const val OVERLAP = 85995           // 0.25 * segment
-    const val STRIDE = SEGMENT - OVERLAP
     const val SAMPLE_RATE = 44100
     const val CHANNELS = 2
     val STEMS = arrayOf("drums", "bass", "other", "vocals")
     const val MAX_SECONDS = 360         // 最长 6 分钟，控制内存
 
-    @Volatile private var env: OrtEnvironment? = null
-    @Volatile private var session: OrtSession? = null
+    const val N_FFT = 4096
+    const val HOP = 1024
+    const val BINS = N_FFT / 2 + 1               // 2049
+    const val FRAMES = 431                        // 模型固定帧数
+    const val CHUNK = (FRAMES - 1) * HOP          // 440320 采样 ≈ 9.98s
+    const val OVERLAP = 64 * HOP                  // 65536 采样 ≈ 1.49s
+    const val STRIDE = CHUNK - OVERLAP            // 374784
+    const val SPECTRUM_SIZE = CHANNELS * BINS * FRAMES
+
+    private const val MODEL_VERSION = "v1"
+    fun assetName(stem: String) = "umxhq_$stem.onnx"
+    fun modelFileName(stem: String) = "umxhq_${stem}_$MODEL_VERSION.onnx"
+
+    @Volatile private var envCache: OrtEnvironment? = null
+    @Volatile private var sessionsCache: Array<OrtSession>? = null
 
     @Synchronized
-    fun ensureSession(context: Context): Pair<OrtEnvironment, OrtSession> {
-        env?.let { e -> session?.let { s -> return e to s } }
-        val modelFile = File(context.filesDir, MODEL_FILE)
-        if (!modelFile.exists() || modelFile.length() < 1024L) {
-            val tmp = File(context.filesDir, "$MODEL_FILE.tmp")
-            if (tmp.exists()) tmp.delete()
-            context.assets.open(ASSET_NAME).use { input ->
-                tmp.outputStream().use { output -> input.copyTo(output, 1 shl 16) }
-            }
-            if (modelFile.exists()) modelFile.delete()
-            if (!tmp.renameTo(modelFile)) {
-                tmp.copyTo(modelFile, overwrite = true)
-                tmp.delete()
-            }
-        }
-        val e = OrtEnvironment.getEnvironment()
+    fun ensureSessions(context: Context): Pair<OrtEnvironment, Array<OrtSession>> {
+        val e0 = envCache
+        val s0 = sessionsCache
+        if (e0 != null && s0 != null) return e0 to s0
+
+        // 旧版 HTDemucs 模型（约 166MB）已弃用，清掉释放空间。
+        try { File(context.filesDir, "htdemucs_fp16weights_v1.onnx").delete() } catch (_: Throwable) { }
+
+        val env = OrtEnvironment.getEnvironment()
         val opts = OrtSession.SessionOptions()
-        // 关键：htdemucs fp16 模型在 CPU 上启用图优化（BASIC/ALL_OPT）会把中间张量
-        // 一次性物化，单块（7.8s）峰值内存飙到 ~6.7GB，真机必然 OOM 崩溃。
-        // 实测关闭图优化后峰值降到 ~1.8GB（2 线程），推理结果完全一致，仅略慢
-        // （~4.8s/块 ≈ 1.6x 实时，仍在可接受范围）。故强制 NO_OPT。
-        opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT)
-        // 线程数固定 1：实测峰值 1 线程≈1.0GB、2 线程≈1.8GB、4 线程≈3.5GB。
-        // 真机低可用内存（约 1.9GB）下 2 线程仍可能 OOM，固定 1 线程最稳（略慢，约 0.9x 实时）。
-        opts.setIntraOpNumThreads(1)
-        val s = e.createSession(modelFile.absolutePath, opts)
-        env = e
-        session = s
-        return e to s
+        opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+        opts.setIntraOpNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(2, 4))
+        try {
+            val sessions = Array(STEMS.size) { i ->
+                val stem = STEMS[i]
+                val asset = assetName(stem)
+                val dst = File(context.filesDir, modelFileName(stem))
+                var upToDate = false
+                if (dst.exists() && dst.length() > (1 shl 20)) {
+                    val want = try {
+                        context.assets.open(asset).use { it.available().toLong() }
+                    } catch (_: Throwable) { -1L }
+                    upToDate = want <= 0L || want == dst.length()
+                }
+                if (!upToDate) copyAsset(context, asset, dst)
+                env.createSession(dst.absolutePath, opts)
+            }
+            envCache = env
+            sessionsCache = sessions
+            return env to sessions
+        } finally {
+            try { opts.close() } catch (_: Throwable) { }
+        }
     }
 
-    /** 分离完成后释放模型，回收内存（模型较大，约 166MB 权重）。 */
+    private fun copyAsset(context: Context, asset: String, dst: File) {
+        val tmp = File(dst.parentFile, dst.name + ".tmp")
+        if (tmp.exists()) tmp.delete()
+        context.assets.open(asset).use { input ->
+            tmp.outputStream().use { output -> input.copyTo(output, 1 shl 16) }
+        }
+        if (dst.exists()) dst.delete()
+        if (!tmp.renameTo(dst)) {
+            tmp.copyTo(dst, overwrite = true)
+            tmp.delete()
+        }
+    }
+
+    /** 分离完成后释放 4 个模型 session，回收内存（释放后下次调用会重新加载）。 */
     @Synchronized
     fun release() {
-        try { session?.close() } catch (_: Throwable) { }
-        session = null
-        env = null
+        val arr = sessionsCache
+        sessionsCache = null
+        envCache = null
+        arr?.forEach { try { it.close() } catch (_: Throwable) { } }
+    }
+}
+
+/**
+ * Open-Unmix 推理管线（STFT → 4 个 stem 模型 → 相位复用 → iSTFT）。
+ * 单个实例内复用全部中间缓冲，逐块（[StemModel.CHUNK] 采样）处理。
+ */
+class UmxSeparator(
+    private val env: OrtEnvironment,
+    private val sessions: Array<OrtSession>,
+) {
+    private val win = FloatArray(N_FFT) { (0.5 - 0.5 * cos(2.0 * PI * it / N_FFT)).toFloat() }
+    private val normEnv = FloatArray(CHUNK + N_FFT)
+
+    private val padded = FloatArray(CHUNK + N_FFT)
+    private val reMix = FloatArray(SPECTRUM_SIZE)
+    private val imMix = FloatArray(SPECTRUM_SIZE)
+    private val mag = FloatArray(SPECTRUM_SIZE)
+    private val ratio = FloatArray(SPECTRUM_SIZE)
+    private val outBuf = FloatArray(SPECTRUM_SIZE)
+    private val fftRe = FloatArray(N_FFT)
+    private val fftIm = FloatArray(N_FFT)
+    private val acc = FloatArray(CHUNK + N_FFT)
+    private val chOut0 = FloatArray(CHUNK)
+    private val chOut1 = FloatArray(CHUNK)
+
+    init {
+        for (t in 0 until FRAMES) {
+            val base = t * HOP
+            for (n in 0 until N_FFT) {
+                val w = win[n]
+                normEnv[base + n] += w * w
+            }
+        }
     }
 
     /**
-     * 对一段固定长度音频做分离。输入 [mix] 为交错 2 声道 float（长度 2*SEGMENT，-1..1），
-     * 返回 4 条 stem 的交错 float，布局为 stem-major：[s][ch][f] 位于 [(s*2+ch)*SEGMENT + f]。
+     * 分离一块音频。输入 [ch0]/[ch1] 为长度 [CHUNK] 的左右声道波形（-1..1）；
+     * 输出 [outs] 与 [StemModel.STEMS] 对齐，每项为长度 CHUNK*2 的交错立体声波形。
      */
-    fun separateBlock(env: OrtEnvironment, session: OrtSession, mix: FloatArray): FloatArray {
-        // 反交错：ONNX 输入 (1, channels, samples)，ch0 在前、ch1 在后。
-        val ch0 = FloatArray(SEGMENT)
-        val ch1 = FloatArray(SEGMENT)
-        for (f in 0 until SEGMENT) {
-            ch0[f] = mix[f * 2]
-            ch1[f] = mix[f * 2 + 1]
+    fun separateChunk(ch0: FloatArray, ch1: FloatArray, outs: Array<FloatArray>) {
+        stft(ch0, 0)
+        stft(ch1, 1)
+        val shape = longArrayOf(1L, 2L, BINS.toLong(), FRAMES.toLong())
+        for (s in sessions.indices) {
+            val input = OnnxTensor.createTensor(env, FloatBuffer.wrap(mag), shape)
+            var result: OrtSession.Result? = null
+            try {
+                result = sessions[s].run(mapOf("spec" to input))
+                val out = result[0] as OnnxTensor
+                out.floatBuffer.get(outBuf)
+            } finally {
+                try { result?.close() } catch (_: Throwable) { }
+                try { input.close() } catch (_: Throwable) { }
+            }
+            for (i in 0 until SPECTRUM_SIZE) {
+                val m = mag[i]
+                ratio[i] = if (m > 1e-7f) outBuf[i] / m else 0f
+            }
+            istft(0, chOut0)
+            istft(1, chOut1)
+            val o = outs[s]
+            for (i in 0 until CHUNK) {
+                o[i * 2] = chOut0[i]
+                o[i * 2 + 1] = chOut1[i]
+            }
         }
-        val planar = FloatArray(2 * SEGMENT)
-        System.arraycopy(ch0, 0, planar, 0, SEGMENT)
-        System.arraycopy(ch1, 0, planar, SEGMENT, SEGMENT)
+    }
 
-        val inputTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(planar), longArrayOf(1L, 2L, SEGMENT.toLong()))
-        var result: OrtSession.Result? = null
-        try {
-            result = session.run(mapOf("mix" to inputTensor))
-            val out = result[0] as OnnxTensor
-            val buf = out.floatBuffer
-            val stems = FloatArray(4 * 2 * SEGMENT)
-            buf.get(stems)
-            return stems
-        } finally {
-            try { result?.close() } catch (_: Throwable) { }
-            try { inputTensor.close() } catch (_: Throwable) { }
+    /** 对单声道 [x]（长度 [CHUNK]）做 torch.stft(center=True, pad_mode=reflect, hann) 等价变换。 */
+    private fun stft(x: FloatArray, ch: Int) {
+        val pad = N_FFT / 2
+        // reflect pad：左侧 [x[pad] .. x[1]]，右侧 [x[CHUNK-2] .. x[CHUNK-1-pad]]
+        for (i in 0 until pad) padded[i] = x[pad - i]
+        System.arraycopy(x, 0, padded, pad, CHUNK)
+        for (k in 0 until pad) padded[pad + CHUNK + k] = x[CHUNK - 2 - k]
+
+        val re = fftRe
+        val im = fftIm
+        val chOff = ch * BINS * FRAMES
+        for (t in 0 until FRAMES) {
+            val base = t * HOP
+            for (n in 0 until N_FFT) {
+                re[n] = padded[base + n] * win[n]
+                im[n] = 0f
+            }
+            Fft4096.fft(re, im, false)
+            val idxT = chOff + t
+            for (b in 0 until BINS) {
+                val idx = idxT + b * FRAMES
+                val r = re[b]
+                val i2 = im[b]
+                reMix[idx] = r
+                imMix[idx] = i2
+                mag[idx] = sqrt(r * r + i2 * i2)
+            }
+        }
+    }
+
+    /** 用 [ratio]（soft mask）对混合复数谱做相位复用逆变换，输出 [CHUNK] 采样单声道波形。 */
+    private fun istft(ch: Int, out: FloatArray) {
+        java.util.Arrays.fill(acc, 0f)
+        val re = fftRe
+        val im = fftIm
+        val chOff = ch * BINS * FRAMES
+        for (t in 0 until FRAMES) {
+            val idxT = chOff + t
+            for (b in 0 until BINS) {
+                val idx = idxT + b * FRAMES
+                val m = ratio[idx]
+                re[b] = reMix[idx] * m
+                im[b] = imMix[idx] * m
+            }
+            // 共轭对称补全 2049..4095
+            for (b in BINS until N_FFT) {
+                val k = N_FFT - b
+                re[b] = re[k]
+                im[b] = -im[k]
+            }
+            Fft4096.fft(re, im, true)
+            val base = t * HOP
+            for (n in 0 until N_FFT) acc[base + n] += re[n] * win[n]
+        }
+        val pad = N_FFT / 2
+        for (i in 0 until CHUNK) {
+            val ne = normEnv[pad + i]
+            out[i] = if (ne > 1e-6f) acc[pad + i] / ne else 0f
+        }
+    }
+}
+
+/** 定长 4096 点基 2 FFT（float），逆变换按 1/N 归一化。 */
+private object Fft4096 {
+    private const val N = 4096
+    private val rev = IntArray(N)
+    private val cosTab = FloatArray(N / 2)
+    private val sinTab = FloatArray(N / 2)
+
+    init {
+        for (i in 0 until N) {
+            var x = i
+            var r = 0
+            for (b in 0 until 12) {
+                r = (r shl 1) or (x and 1)
+                x = x ushr 1
+            }
+            rev[i] = r
+        }
+        for (k in 0 until N / 2) {
+            val ang = -2.0 * PI * k / N
+            cosTab[k] = cos(ang).toFloat()
+            sinTab[k] = sin(ang).toFloat()
+        }
+    }
+
+    fun fft(re: FloatArray, im: FloatArray, inverse: Boolean) {
+        for (i in 0 until N) {
+            val j = rev[i]
+            if (i < j) {
+                val tr = re[i]; re[i] = re[j]; re[j] = tr
+                val ti = im[i]; im[i] = im[j]; im[j] = ti
+            }
+        }
+        var len = 2
+        while (len <= N) {
+            val half = len shr 1
+            val step = N / len
+            var start = 0
+            while (start < N) {
+                var k = 0
+                for (j in 0 until half) {
+                    val wr = cosTab[k]
+                    val wi = if (inverse) -sinTab[k] else sinTab[k]
+                    val ar = re[start + j]
+                    val ai = im[start + j]
+                    val br = re[start + j + half] * wr - im[start + j + half] * wi
+                    val bi = re[start + j + half] * wi + im[start + j + half] * wr
+                    re[start + j] = ar + br
+                    im[start + j] = ai + bi
+                    re[start + j + half] = ar - br
+                    im[start + j + half] = ai - bi
+                    k += step
+                }
+                start += len
+            }
+            len = len shl 1
+        }
+        if (inverse) {
+            val inv = 1f / N
+            for (i in 0 until N) {
+                re[i] *= inv
+                im[i] *= inv
+            }
         }
     }
 }
@@ -326,8 +531,8 @@ object StemJobs {
         }
 
         val frames = pcm.size / StemModel.CHANNELS
-        if (frames <= StemModel.SEGMENT / 2) {
-            job.error = "音频太短（不足约 4 秒），无法分离"
+        if (frames < StemModel.CHUNK / 2) {
+            job.error = "音频太短（不足约 5 秒），无法分离"
             job.state = "error"
             job.endedAt = System.currentTimeMillis()
             return
@@ -339,76 +544,81 @@ object StemJobs {
             return
         }
 
-        // 2) 分块 overlap-add 流式分离。
-        val (env, session) = StemModel.ensureSession(context)
+        // 2) 分块 overlap 线性交叉淡化流式分离。
+        val (env, sessions) = StemModel.ensureSessions(context)
+        val sep = UmxSeparator(env, sessions)
         val outDir = resultDir(context, job)
         job.resultDir = outDir.absolutePath
         val writers = Array(4) { s ->
             WavFileWriter(File(outDir, "${StemModel.STEMS[s]}.wav"), StemModel.SAMPLE_RATE, StemModel.CHANNELS, AudioFormat.ENCODING_PCM_16BIT)
         }
-        val prevTail = Array(4) { Array(2) { FloatArray(StemModel.OVERLAP) } }
+        val prevTail = Array(4) { FloatArray(StemModel.OVERLAP * 2) }
+        val outs = Array(4) { FloatArray(StemModel.CHUNK * 2) }
+        val ch0 = FloatArray(StemModel.CHUNK)
+        val ch1 = FloatArray(StemModel.CHUNK)
+        val wavScratch = ByteArray(StemModel.CHUNK * 4)
 
         val totalBlocks = (frames + StemModel.STRIDE - 1) / StemModel.STRIDE
         job.totalBlocks = totalBlocks
 
         var blockIdx = 0
-        val mix = FloatArray(2 * StemModel.SEGMENT)
         try {
             while (blockIdx < totalBlocks) {
                 if (job.cancelRequested) break
                 val start = blockIdx * StemModel.STRIDE
                 // 构建输入块（超出音频尾部补零）
-                for (f in 0 until StemModel.SEGMENT) {
+                for (f in 0 until StemModel.CHUNK) {
                     val srcFrame = start + f
                     if (srcFrame < frames) {
-                        mix[f * 2] = pcm[srcFrame * 2]
-                        mix[f * 2 + 1] = pcm[srcFrame * 2 + 1]
+                        ch0[f] = pcm[srcFrame * 2]
+                        ch1[f] = pcm[srcFrame * 2 + 1]
                     } else {
-                        mix[f * 2] = 0f
-                        mix[f * 2 + 1] = 0f
+                        ch0[f] = 0f
+                        ch1[f] = 0f
                     }
                 }
-                val stems = StemModel.separateBlock(env, session, mix)
+                sep.separateChunk(ch0, ch1, outs)
 
                 val isFirst = blockIdx == 0
                 val isLast = blockIdx == totalBlocks - 1
+                val headCount = min(StemModel.OVERLAP, frames - start)
+                val midStartAbs = start + StemModel.OVERLAP
+                val midCount = if (midStartAbs < frames) min(StemModel.CHUNK - 2 * StemModel.OVERLAP, frames - midStartAbs) else 0
+                val tailStartAbs = start + StemModel.CHUNK - StemModel.OVERLAP
+                val tailCount = if (isLast && tailStartAbs < frames) min(StemModel.OVERLAP, frames - tailStartAbs) else 0
+
                 for (s in 0 until 4) {
-                    for (ch in 0 until 2) {
-                        val base = (s * 2 + ch) * StemModel.SEGMENT
-                        val wav = writers[s]
-                        // 头部（前 OVERLAP 帧）：与上一个 block 的尾部三角窗 cross-fade。
-                        val headCount = min(StemModel.OVERLAP, frames - start)
-                        if (headCount > 0) {
-                            val head = FloatArray(headCount)
+                    val cur = outs[s]
+                    val wav = writers[s]
+                    // 头部（前 OVERLAP 帧）：与上一个 block 的尾部线性 cross-fade。
+                    if (headCount > 0) {
+                        if (isFirst) {
+                            writeRange(wav, wavScratch, cur, 0, headCount)
+                        } else {
+                            val pt = prevTail[s]
+                            val denom = (StemModel.OVERLAP - 1).toFloat()
+                            var o = 0
                             for (w in 0 until headCount) {
-                                val cur = stems[base + w]
-                                head[w] = if (isFirst) cur else {
-                                    val rampIn = w.toFloat() / (StemModel.OVERLAP - 1).toFloat()
-                                    cur * rampIn + prevTail[s][ch][w] * (1f - rampIn)
-                                }
+                                val ramp = w / denom
+                                val inv = 1f - ramp
+                                val b = w * 2
+                                o = put16(wavScratch, o, cur[b] * ramp + pt[b] * inv)
+                                o = put16(wavScratch, o, cur[b + 1] * ramp + pt[b + 1] * inv)
                             }
-                            wav.writePcm(toInt16Bytes(head, headCount), 0, headCount * 2)
+                            wav.writePcm(wavScratch, 0, headCount * 4)
                         }
-                        // 中间（窗 = 1）。
-                        val midStart = start + StemModel.OVERLAP
-                        val midCount = if (midStart < frames) min(StemModel.SEGMENT - 2 * StemModel.OVERLAP, frames - midStart) else 0
-                        if (midCount > 0) {
-                            val mid = FloatArray(midCount)
-                            System.arraycopy(stems, base + StemModel.OVERLAP, mid, 0, midCount)
-                            wav.writePcm(toInt16Bytes(mid, midCount), 0, midCount * 2)
+                    }
+                    // 中间（窗 = 1）。
+                    if (midCount > 0) {
+                        writeRange(wav, wavScratch, cur, StemModel.OVERLAP, midCount)
+                    }
+                    // 尾部（后 OVERLAP 帧）：非最后一个 block 缓存等待叠加，最后一个 block 直接写出。
+                    if (isLast) {
+                        if (tailCount > 0) {
+                            writeRange(wav, wavScratch, cur, StemModel.CHUNK - StemModel.OVERLAP, tailCount)
                         }
-                        // 尾部（后 OVERLAP 帧）：非最后一个 block 缓存原始值等待叠加，最后一个 block 直接写出。
-                        val tailStart = start + StemModel.SEGMENT - StemModel.OVERLAP
-                        if (isLast) {
-                            val tailCount = if (tailStart < frames) min(StemModel.OVERLAP, frames - tailStart) else 0
-                            if (tailCount > 0) {
-                                val tail = FloatArray(tailCount)
-                                System.arraycopy(stems, base + StemModel.SEGMENT - StemModel.OVERLAP, tail, 0, tailCount)
-                                wav.writePcm(toInt16Bytes(tail, tailCount), 0, tailCount * 2)
-                            }
-                        } else if (tailStart < frames) {
-                            System.arraycopy(stems, base + StemModel.SEGMENT - StemModel.OVERLAP, prevTail[s][ch], 0, StemModel.OVERLAP)
-                        }
+                    } else if (tailStartAbs < frames) {
+                        System.arraycopy(cur, (StemModel.CHUNK - StemModel.OVERLAP) * 2, prevTail[s], 0, StemModel.OVERLAP * 2)
                     }
                 }
                 blockIdx++
@@ -435,14 +645,21 @@ object StemJobs {
         }
     }
 
-    private fun toInt16Bytes(values: FloatArray, count: Int): ByteArray {
-        val out = ByteArray(count * 2)
+    /** 把交错的立体声 float 片段（从 [fromFrame] 起 [count] 帧）转 16-bit LE 写出。 */
+    private fun writeRange(wav: WavFileWriter, scratch: ByteArray, src: FloatArray, fromFrame: Int, count: Int) {
         var o = 0
         for (i in 0 until count) {
-            val v = (values[i].coerceIn(-1f, 1f) * 32767f).roundToInt().coerceIn(-32768, 32767)
-            out[o++] = (v and 0xFF).toByte()
-            out[o++] = ((v ushr 8) and 0xFF).toByte()
+            val b = (fromFrame + i) * 2
+            o = put16(scratch, o, src[b])
+            o = put16(scratch, o, src[b + 1])
         }
-        return out
+        wav.writePcm(scratch, 0, count * 4)
+    }
+
+    private fun put16(buf: ByteArray, o: Int, v: Float): Int {
+        val s = (v.coerceIn(-1f, 1f) * 32767f).roundToInt().coerceIn(-32768, 32767)
+        buf[o] = (s and 0xFF).toByte()
+        buf[o + 1] = ((s ushr 8) and 0xFF).toByte()
+        return o + 2
     }
 }

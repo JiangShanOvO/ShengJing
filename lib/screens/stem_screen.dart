@@ -9,7 +9,7 @@ import '../studio_models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
-/// 音源分离：HTDemucs 4-stem 端侧 ONNX，把一首歌分成鼓 / 贝斯 / 其他乐器 / 人声，
+/// 音源分离：Open-Unmix umxhq 4-stem 端侧 ONNX（MIT），把一首歌分成鼓 / 贝斯 / 其他乐器 / 人声，
 /// 全程本机离线推理。结果可直接试听、存到下载目录，或一键导入为多轨工程继续混音。
 class StemScreen extends StatefulWidget {
   final bool active;

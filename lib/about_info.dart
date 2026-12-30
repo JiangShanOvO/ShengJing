@@ -3,7 +3,7 @@
 class AboutInfo {
   static const String appName = '声镜';
   static const String appNameEn = 'ShengJing';
-  static const String version = '0.2.0';
+  static const String version = '0.2.1';
   static const String tagline = '本地离线专业音频工作台';
   static const String taglineEn = 'Local-first offline audio workstation';
 
@@ -23,21 +23,23 @@ class AboutInfo {
       'Initiated, designed, and directed by Guo Xinjie. AI coding assistants (Doubao) helped with implementation, refactoring, documentation, and build troubleshooting. Product decisions and acceptance remain the author\'s. AI tools hold no copyright.';
 
   static const String privacyText =
-      '音频分析、降噪、变调、混音、编曲合成、扒谱、哼作编配与 PDF 导出均在本机离线完成。应用不接入云端 AI，不上传音频、文本或使用记录。';
+      '音频分析、降噪、变调、混音、编曲合成、扒谱、哼作编配、音源分离与 PDF 导出均在本机离线完成。应用不接入云端 AI，不上传音频、文本或使用记录；仅在你主动点击「检查更新」时访问 GitHub 获取版本信息，安装包由你手动确认后才会下载、安装。';
   static const String privacyTextEn =
-      'Audio analysis, noise reduction, pitch shifting, mixing, synthesis, transcription, HumComposer arrangement, and PDF export run entirely on-device. No cloud AI is integrated; recordings and usage data are never uploaded.';
+      'Audio analysis, noise reduction, pitch shifting, mixing, synthesis, transcription, HumComposer arrangement, stem separation, and PDF export run entirely on-device. No cloud AI is integrated; recordings and usage data are never uploaded. The app contacts GitHub only when you tap "Check for updates", and a new APK is downloaded and installed only after your confirmation.';
 
   static const List<String> repoHighlights = <String>[
     '完整 Flutter + Kotlin 源码与构建说明',
     'Apache License 2.0 许可与 NOTICE 声明',
     '中英双语 README 与 AI 协助开发声明',
     '哼作 V0.2 模型权重（Apache 2.0，同仓开源）',
+    '音源分离 Open-Unmix umxhq 模型（MIT，同仓开源）',
   ];
   static const List<String> repoHighlightsEn = <String>[
     'Complete Flutter + Kotlin source and build instructions',
     'Apache License 2.0 with NOTICE attribution',
     'Bilingual README and AI-assistance statement',
     'HumComposer V0.2 model weights (Apache 2.0, in-repo)',
+    'Open-Unmix umxhq stem-separation weights (MIT, in-repo)',
   ];
 
   /// 第三方组件声明：名称与许可说明（关于页展示，NOTICE/README 同步）。
@@ -47,8 +49,8 @@ class AboutInfo {
       'desc': '本项目自研的端侧哼作编配小模型，Apache License 2.0 开源，权重随本仓库分发；训练代码不开源。',
     },
     <String, String>{
-      'name': 'HTDemucs 模型 · htdemucs_fp16weights.onnx',
-      'desc': '音源分离 4-stem 模型，来自 Meta AI demucs（facebookresearch/demucs）。代码为 MIT；预训练权重仅限科研用途（作者声明权重不受 MIT 覆盖），不随本仓库开源再分发，需自行按官方渠道获取。',
+      'name': 'Open-Unmix umxhq 模型 · umxhq_{vocals,drums,bass,other}.onnx',
+      'desc': '音源分离 4-stem 模型，来自 sigsep 的 Open-Unmix（Stöter & Liutkus 等，github.com/sigsep/open-unmix-pytorch）。代码与 umxhq 预训练权重（Zenodo 3370489）均为 MIT License；本仓库分发的是由原权重转换、量化为 fp16 存储的 ONNX 版本（固定 431 帧、fp32 计算）。其训练数据 MUSDB18-HQ 以教育与研究用途为主，详见 NOTICE。',
     },
     <String, String>{
       'name': 'ONNX Runtime 1.32.0',

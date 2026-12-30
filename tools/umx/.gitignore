@@ -1,0 +1,8 @@
+# 本地验证产物 / 上游原权重，不入仓（仓库内的 fp16 ONNX 位于 android/app/src/main/assets/ 并走 Git LFS）
+weights/
+onnx/
+dev/
+ref/
+selftest.wav
+*.pth
+*.npy

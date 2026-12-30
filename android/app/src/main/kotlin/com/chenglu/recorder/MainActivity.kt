@@ -433,6 +433,22 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        // 关于页：手动检查更新（GitHub 最新 Release）→ 下载（进度）→ 安装
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "chenglu/update").setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "status" -> result.success(UpdateManager.status(applicationContext))
+                    "check" -> result.success(UpdateManager.check(applicationContext))
+                    "download" -> result.success(UpdateManager.download(applicationContext))
+                    "cancelDownload" -> result.success(UpdateManager.cancelDownload())
+                    "install" -> result.success(UpdateManager.install(applicationContext))
+                    else -> result.notImplemented()
+                }
+            } catch (t: Throwable) {
+                result.success(mapOf("ok" to false, "error" to (t.message ?: "更新操作失败")))
+            }
+        }
+
         // 节拍器：声音由 MetronomeEngine 的 AudioTrack 线程产生，后台由 MetronomeService 维持
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "chenglu/metronome").setMethodCallHandler { call, result ->
             val args = call.arguments as? Map<*, *> ?: emptyMap<String, Any?>()

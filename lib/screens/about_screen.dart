@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,11 +7,117 @@ import '../about_info.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
-/// 「关于」页：版本、作者、GitHub 仓库、Apache 2.0 开源协议、AI 协助声明与隐私说明。
-class AboutScreen extends StatelessWidget {
+/// 「关于」页：版本与手动检查更新、作者、GitHub 仓库、Apache 2.0 开源协议、AI 协助声明与隐私说明。
+/// 不做启动自动更新：只有用户点「检查更新」才会请求 GitHub 最新 Release。
+class AboutScreen extends StatefulWidget {
   const AboutScreen({super.key});
 
+  @override
+  State<AboutScreen> createState() => _AboutScreenState();
+}
+
+class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
   static const MethodChannel _ch = MethodChannel('chenglu/about');
+  static const MethodChannel _upd = MethodChannel('chenglu/update');
+
+  Map<String, dynamic> _u = <String, dynamic>{'state': 'idle'};
+  Timer? _poll;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final r = await _upd.invokeMethod('status');
+      if (mounted && r is Map) {
+        setState(() => _u = Map<String, dynamic>.from(r));
+      }
+    } catch (_) {}
+    _syncPoll();
+  }
+
+  void _syncPoll() {
+    final st = _u['state']?.toString() ?? 'idle';
+    if (st == 'checking' || st == 'downloading') {
+      _poll ??= Timer.periodic(const Duration(milliseconds: 300), (_) => _refresh());
+    } else {
+      _poll?.cancel();
+      _poll = null;
+    }
+  }
+
+  Future<void> _check() async {
+    final st = _u['state']?.toString() ?? 'idle';
+    if (st == 'checking' || st == 'downloading') return;
+    setState(() => _u = <String, dynamic>{..._u, 'state': 'checking', 'error': null});
+    try {
+      await _upd.invokeMethod('check');
+    } catch (_) {}
+    _syncPoll();
+  }
+
+  Future<void> _download() async {
+    final st = _u['state']?.toString() ?? 'idle';
+    if (st == 'downloading' || st == 'checking') return;
+    try {
+      final r = await _upd.invokeMethod<Map>('download');
+      if (r != null && r['ok'] != true) {
+        _snack(r['error']?.toString() ?? '无法开始下载');
+        await _refresh();
+        return;
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() => _u = <String, dynamic>{..._u, 'state': 'downloading', 'downloaded': 0});
+    _syncPoll();
+  }
+
+  Future<void> _cancelDownload() async {
+    try {
+      await _upd.invokeMethod('cancelDownload');
+    } catch (_) {}
+    await _refresh();
+  }
+
+  Future<void> _install() async {
+    try {
+      final r = await _upd.invokeMethod<Map>('install');
+      if (r == null || r['ok'] != true) {
+        _snack(r?['error']?.toString() ?? '无法调起系统安装');
+        return;
+      }
+      if (r['needPermission'] == true) {
+        _snack('请先允许“安装未知应用”，返回后再点一次安装');
+      } else {
+        _snack('已打开系统安装界面，按提示完成安装');
+      }
+    } catch (_) {
+      _snack('无法调起系统安装');
+    }
+  }
+
+  void _snack(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
+    );
+  }
 
   Future<void> _openUrl(BuildContext context, String url) async {
     try {
@@ -43,10 +151,192 @@ class AboutScreen extends StatelessWidget {
     );
   }
 
+  String _mb(num? bytes) {
+    final b = (bytes ?? 0).toDouble();
+    if (b <= 0) return '0 MB';
+    return '${(b / 1048576).toStringAsFixed(1)} MB';
+  }
+
+  Widget _updateBody() {
+    final st = _u['state']?.toString() ?? 'idle';
+    final latest = _u['latestVersion']?.toString() ?? '';
+    final err = _u['error']?.toString() ?? '';
+    final size = (_u['apkSize'] as num?)?.toDouble() ?? 0;
+    final got = (_u['downloaded'] as num?)?.toDouble() ?? 0;
+    final prog = ((_u['progress'] as num?)?.toDouble() ?? 0).clamp(0.0, 1.0);
+    if (st == 'checking') {
+      return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Row(
+          children: [
+            SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.blue600)),
+            const SizedBox(width: 8),
+            Text('正在检查 GitHub 最新版本…', style: TextStyle(fontSize: 11.4, color: AppColors.inkSoft)),
+          ],
+        ),
+      );
+    }
+    if (st == 'uptodate') {
+      return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Row(
+          children: [
+            Icon(Icons.verified_rounded, size: 15, color: AppColors.blue600),
+            const SizedBox(width: 6),
+            Expanded(child: Text('已是最新版本 v${_u['currentVersion'] ?? AboutInfo.version}', style: TextStyle(fontSize: 11.4, fontWeight: FontWeight.w600, color: AppColors.inkSoft))),
+          ],
+        ),
+      );
+    }
+    if (st == 'available') {
+      final notes = (_u['notes']?.toString() ?? '').trim();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+            decoration: BoxDecoration(
+              color: AppColors.sky50,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.sky150),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('发现新版本 v$latest', style: TextStyle(fontSize: 12.4, fontWeight: FontWeight.w800, color: AppColors.blue800)),
+                if (notes.isNotEmpty) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    notes.length > 300 ? '${notes.substring(0, 300)}…' : notes,
+                    style: TextStyle(fontSize: 10.8, color: AppColors.inkSoft, height: 1.45),
+                  ),
+                ],
+                if (size > 0) ...[
+                  const SizedBox(height: 5),
+                  Text('安装包 ${_mb(size)}', style: TextStyle(fontSize: 10.4, color: AppColors.muted)),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: _UpdateButton(
+              icon: Icons.download_rounded,
+              label: '下载更新 v$latest',
+              highlight: true,
+              onTap: _download,
+            ),
+          ),
+        ],
+      );
+    }
+    if (st == 'downloading') {
+      final pct = (prog * 100).round();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(100),
+            child: LinearProgressIndicator(
+              value: prog,
+              minHeight: 7,
+              backgroundColor: AppColors.sky100,
+              color: AppColors.blue600,
+            ),
+          ),
+          const SizedBox(height: 7),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  size > 0 ? '正在下载 v$latest · $pct% · ${_mb(got)} / ${_mb(size)}' : '正在下载 v$latest · ${_mb(got)}',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.inkSoft),
+                ),
+              ),
+              TextButton(
+                onPressed: _cancelDownload,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 28),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text('取消', style: TextStyle(fontSize: 11.2, fontWeight: FontWeight.w700, color: AppColors.blue700)),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+    if (st == 'downloaded') {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+            decoration: BoxDecoration(
+              color: AppColors.sky50,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.sky150),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.task_alt_rounded, size: 16, color: AppColors.blue700),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    latest.isEmpty ? '新版本安装包已下载' : '新版本 v$latest 安装包已下载（${_mb(size) != '0 MB' ? _mb(size) : _mb(got)}）',
+                    style: TextStyle(fontSize: 11.6, fontWeight: FontWeight.w700, color: AppColors.blue800, height: 1.35),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: _UpdateButton(
+              icon: Icons.install_mobile_rounded,
+              label: latest.isEmpty ? '安装' : '安装 v$latest',
+              highlight: true,
+              onTap: _install,
+            ),
+          ),
+        ],
+      );
+    }
+    if (st == 'error') {
+      return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.error_outline_rounded, size: 15, color: AppColors.blue700),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                err.isEmpty ? '检查更新失败，请稍后再试' : '检查更新失败：$err',
+                style: TextStyle(fontSize: 11.4, color: AppColors.inkSoft, height: 1.4),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return const SizedBox.shrink();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = AppThemeController.instance;
     final dark = theme.isDark;
+    final st = _u['state']?.toString() ?? 'idle';
+    final curVer = _u['currentVersion']?.toString() ?? AboutInfo.version;
     return AnimatedBuilder(
       animation: theme,
       builder: (context, _) {
@@ -73,6 +363,39 @@ class AboutScreen extends StatelessWidget {
                 children: [
                   _HeroCard(dark: dark),
                   const SizedBox(height: 14),
+                  _SectionCard(
+                    icon: Icons.system_update_rounded,
+                    title: '版本与更新',
+                    subtitle: 'Version & Update',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('当前版本 v$curVer', style: TextStyle(fontSize: 13.4, fontWeight: FontWeight.w800, color: AppColors.ink)),
+                                  const SizedBox(height: 2),
+                                  Text('不自动更新；点击右侧按钮检查 GitHub 最新版本', style: TextStyle(fontSize: 10.6, color: AppColors.muted, height: 1.35)),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            _UpdateButton(
+                              icon: Icons.refresh_rounded,
+                              label: st == 'checking' ? '检查中…' : '检查更新',
+                              highlight: false,
+                              onTap: _check,
+                            ),
+                          ],
+                        ),
+                        _updateBody(),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   _SectionCard(
                     icon: Icons.person_rounded,
                     title: '作者',
@@ -511,6 +834,52 @@ class _ActionChipButton extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 11.2, fontWeight: FontWeight.w700, color: primary ? Colors.white : AppColors.blue800),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _UpdateButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool highlight;
+  const _UpdateButton({required this.icon, required this.label, required this.onTap, this.highlight = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = highlight ? Colors.white : AppColors.blue700;
+    return Material(
+      color: highlight ? AppColors.blue600 : AppColors.sky50,
+      borderRadius: BorderRadius.circular(13),
+      clipBehavior: Clip.antiAlias,
+      elevation: highlight ? 2 : 0,
+      shadowColor: AppColors.blue700.withValues(alpha: 0.45),
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: highlight ? 14 : 10, vertical: highlight ? 11 : 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: highlight ? AppColors.blue600 : AppColors.line),
+          ),
+          child: Row(
+            mainAxisSize: highlight ? MainAxisSize.max : MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 15, color: fg),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.4, fontWeight: FontWeight.w800, color: highlight ? Colors.white : AppColors.blue800),
                 ),
               ),
             ],

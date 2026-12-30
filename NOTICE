@@ -11,15 +11,25 @@ Third-party components
   Released under the Apache License, Version 2.0, together with this
   repository. The training code is not open-sourced.
 
-- HTDemucs model (htdemucs_fp16weights.onnx)
-  Music source separation (4-stem: drums/bass/other/vocals) model from
-  Meta AI demucs (facebookresearch/demucs, by Alexandre Défossez).
-  The demucs source code is MIT licensed, but the pretrained weights are
-  NOT covered by the MIT license: the author stated they are provided only
-  for scientific purposes. They are therefore not redistributed with this
-  open-source repository; users must obtain them through the official
-  demucs channels (torch.hub / Hugging Face) and use them accordingly.
-  Reference: https://github.com/facebookresearch/demucs
+- Open-Unmix umxhq model (umxhq_vocals.onnx, umxhq_drums.onnx, umxhq_bass.onnx,
+  umxhq_other.onnx)
+  Music source separation (4-stem: vocals/drums/bass/other) model from
+  Open-Unmix (sigsep / Open-Unmix, by Fabian-Robert Stöter, Stefan Uhlich,
+  Antoine Liutkus and others).
+  Project: https://github.com/sigsep/open-unmix-pytorch
+  Code license: MIT. The umxhq pretrained weights (published on Zenodo,
+  record 3370489) are distributed under the MIT License as well.
+  The files shipped in this repository are NOT the original PyTorch
+  checkpoints: they were converted to ONNX (fixed 431-frame spectrogram
+  input, n_fft=4096, hop=1024, 44.1 kHz stereo), with the weights stored in
+  float16 and cast back to float32 for computation. The model runs fully
+  on-device with ONNX Runtime; the app reuses the mixture phase instead of
+  Wiener filtering when reconstructing the stems.
+  Note on training data: umxhq was trained on MUSDB18-HQ, which is
+  distributed for educational and research purposes; see the MUSDB18-HQ
+  terms (https://sigsep.github.io/datasets/musdb.html) before commercial
+  reuse of the weights.
+  Reference: https://zenodo.org/records/3370489
 
 - ONNX Runtime 1.32.0 (com.microsoft.onnxruntime:onnxruntime-android)
   On-device inference engine by Microsoft, MIT License.

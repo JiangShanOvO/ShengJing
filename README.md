@@ -5,7 +5,7 @@
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Android%208.0%2B-3ddc84.svg)](https://developer.android.com)
-[![Version](https://img.shields.io/badge/version-v0.2.0-168dff.svg)](#版本历史--version-history)
+[![Version](https://img.shields.io/badge/version-v0.2.1-168dff.svg)](#版本历史--version-history)
 
 - 仓库 / Repository: <https://github.com/JiangShanOvO/ShengJing>
 - 作者 / Author: **Guo Xinjie** (GitHub: [@JiangShanOvO](https://github.com/JiangShanOvO))
@@ -33,7 +33,7 @@
 | 录音库 | 多轨录音试听、重命名、删除、导出、分轨查看 |
 | 音频分析 | 频谱、波形、响度、H1-A1/H1-A3 等声学指标、声音画像与 PDF 报告 |
 | 文件转换 | 视频转音频、常用音频格式互转 |
-| 音源分离 | 端侧 4-stem 分离（鼓/贝斯/其他/人声），HTDemucs ONNX 模型，流式分离、支持最长 6 分钟音频 |
+| 音源分离 | 端侧 4-stem 分离（鼓/贝斯/其他/人声），Open-Unmix umxhq ONNX 模型（MIT，随仓分发），流式分离、支持最长 6 分钟音频 |
 | 音频处理（单轨） | 波形/频谱编辑、选区处理、变调、EQ、修复、效果链、工程导入/导出、从工程导入（单轨/多轨/编曲） |
 | 多轨音频处理 | 多轨时间线、剪辑、淡入淡出、效果链、混音/多声道导出、工程导入/导出、从工程导入（单轨/多轨/编曲） |
 | 调音器 | 十二平均律、多乐器模式、自定义 A4 |
@@ -43,9 +43,9 @@
 | 哼作（Beta） | 选录音/音频 → 本地转音谱 → 曲风与情绪 → 由端侧 V0.2 模型 + 规则基线生成五轨编配 → 试听 / 保存编曲工程 / 导出 MIDI 与旋律 PDF |
 | 拼接台 | 多 take 留段拼接、交叉淡化 |
 | 节拍器 | 后台播放、拍号与细分、Tap 测速 |
-| 关于 | 版本、作者、仓库链接、开源协议与 AI 协助声明（v0.1.0 新增） |
+| 关于 | 版本、检查更新（手动检查 GitHub 最新版 → 下载进度 → 安装）、作者、仓库链接、开源协议与 AI 协助声明 |
 
-> 注：仓库首个基线提交为 `v0.0.17`；当前版本 `v0.2.0` 在 `v0.1.02`（新增「哼作」入口）基础上，修复哼作原生采样器越界、统一空态/加载/错误态与底部弹层、补齐无障碍语义、后台崩溃恢复、顶栏纳入转场与错误信息人话化，并加入 CI 与构建脚本。
+> 注：仓库首个基线提交为 `v0.0.17`；当前版本 `v0.2.1` 在 `v0.2.0` 基础上把音源分离换成 MIT 协议的 Open-Unmix umxhq 模型（随仓分发）并在关于页加入手动检查更新；`v0.2.0` 是第二大版本更新（详见版本历史）。
 
 ### 项目结构
 
@@ -60,7 +60,7 @@
 ├── android/                   # Android 工程与 Kotlin 原生 DSP 引擎
 │   ├── app/bundled_assets/    # 启动图标 PNG 与 jump3r JAR 的 Base64 文本（仓库构建前自动解码）
 │   ├── app/src/main/assets/   # 模型权重：hum_v0.2_kv.onnx（哼作 V0.2，Apache 2.0 随仓分发）
-│   │                          #   htdemucs_fp16weights.onnx（音源分离，仅限科研用途，需自行获取）
+│   │                          #   umxhq_{vocals,drums,bass,other}.onnx（音源分离 Open-Unmix umxhq，MIT，随仓分发）
 │   └── app/src/main/kotlin/com/chenglu/recorder/
 ├── README.md                  # 中英双语说明（本文件）
 ├── LICENSE                    # Apache License 2.0 全文
@@ -85,7 +85,7 @@ flutter pub get
 flutter build apk --release
 ```
 
-> 发布构建默认使用 debug 签名，便于本地安装体验；正式上架前请替换为自己的 release keystore。详见 `使用说明.md`。
+> 自 `v0.2.1` 起，发布构建使用独立的 release 签名（`android/key.properties` 指向的 release keystore，**不随仓库提交**，`.gitignore` 已排除 `key.properties` / `*.jks`）。缺少 `key.properties` 时会回退到 debug 签名以便本地构建。详见 `使用说明.md`。
 
 ### 离线与隐私
 
@@ -111,7 +111,8 @@ Copyright (c) 2026 Guo Xinjie (GitHub: @JiangShanOvO)
 
 ### 版本历史 / Version History
 
-- **v0.2.0** — 第二大版本更新，三大板块齐改：① UI 重设计——首页分区重排（6 组）、横屏双栏、剪辑/混音更顺手的交互、全站「布丁」按压与转场动效、状态管理分层（单轨/多轨/编曲编辑器 Controller 化）；② 混音管线闭环——真峰值限幅、TPDF 抖动、响度计量、自动混音逐轨建议与自动母带（-14 LUFS / -1 dBTP）、混响干湿系统 + 环境预设、新增失真/延迟/颤音/相位等常用效果器、一键降噪与人声分离（2-stem）；③ 音源分离——HTDemucs 4-stem ONNX 端侧推理（鼓/贝斯/其他/人声），流式分离、后台任务；并修复音源分离入口、空间定位开关、哼作文案（`哼作(Beta)`）、采样器越界等一系列问题，接入哼作 V0.2 模型。
+- **v0.2.1** — ① 音源分离模型由 HTDemucs 换成 **Open-Unmix umxhq**（MIT 协议，4 个 stem 模型转为 fp16 ONNX 后随仓分发，端侧 STFT/iSTFT 管线、线性交叉淡化拼接，25 秒测试音频在真机上约 3 秒完成（首次含模型拷入）），同时修复旧版立体声 stem WAV 的声道交错写入问题；② 关于页新增「检查更新」：点击才请求 GitHub 最新 Release，有新版本才亮起「下载更新」按钮，下载走进度条，下载完成后按钮变为「安装」并调起系统安装器；本地已有新版本安装包时直接显示「安装」；安装新版本后自动清理旧安装包；不做启动自动检查；③ 自 0.2.1 起发布构建改用独立 release 签名（keystore 仅保存在作者私有仓库）；④ 同步更新第三方声明（NOTICE / README / 关于页）与隐私说明。
+- **v0.2.0** — 第二大版本更新，三大板块齐改：① UI 重设计——首页分区重排（6 组）、横屏双栏、剪辑/混音更顺手的交互、全站「布丁」按压与转场动效、状态管理分层（单轨/多轨/编曲编辑器 Controller 化）；② 混音管线闭环——真峰值限幅、TPDF 抖动、响度计量、自动混音逐轨建议与自动母带（-14 LUFS / -1 dBTP）、混响干湿系统 + 环境预设、新增失真/延迟/颤音/相位等常用效果器、一键降噪与人声分离（2-stem）；③ 音源分离——4-stem 端侧推理（鼓/贝斯/其他/人声），流式分离、后台任务；并修复音源分离入口、空间定位开关、哼作文案（`哼作(Beta)`）、采样器越界等一系列问题，接入哼作 V0.2 模型。
 - **v0.1.02** — 首页工作台、左侧抽屉与横屏侧栏新增「哼作」：选择录音/音频后本地转成单音旋律谱（保留连续同音），选择 6 种曲风与 4 种情绪，由本地规则基线引擎生成主旋律/和声/低音/琶音/鼓组五轨编配，可试听、保存为编曲工程、导出多轨 MIDI 或主旋律简谱/五线谱 PDF；并预留训练好后的小模型权重接入接口。
 - **v0.1.01** — 单轨精修 / 多轨混音工程库新增「从工程导入」统一选择器（可直接选单轨、多轨或编曲工程，支持整轨混音、单轨提取或全部音轨导入）；多轨编辑器「+ 音轨」同步改为「从工程导入」；工作台顶栏新增「首页」返回键；首页返回需连续两次返回退出到桌面；修复从工程导入时的界面样式与夜间模式适配。
 - **v0.1.0** — 增加应用内「关于」页面（首页末尾与左侧抽屉末尾入口）、仓库链接、Apache 2.0 许可与作者信息；更新版本号与文档。
@@ -123,7 +124,7 @@ Copyright (c) 2026 Guo Xinjie (GitHub: @JiangShanOvO)
 ### 第三方组件
 
 - **哼作 V0.2 模型（`android/app/src/main/assets/hum_v0.2_kv.onnx`）** — 本项目自研的端侧编配小模型，以 Apache License 2.0 随本仓库开源分发；训练代码不开源。
-- **HTDemucs 模型（`android/app/src/main/assets/htdemucs_fp16weights.onnx`）** — 音源分离 4-stem 模型，来自 Meta AI demucs（<https://github.com/facebookresearch/demucs>）。其**代码为 MIT，但预训练权重仅限科研用途**（作者声明权重不受 MIT 覆盖），因此该权重**不随本仓库开源再分发**，需按官方渠道（`torch.hub` / Hugging Face）自行获取。
+- **Open-Unmix umxhq 模型（`android/app/src/main/assets/umxhq_{vocals,drums,bass,other}.onnx`）** — 音源分离 4-stem 模型，来自 sigsep 的 Open-Unmix（<https://github.com/sigsep/open-unmix-pytorch>，Stöter、Uhlich、Liutkus 等）。**代码与 umxhq 预训练权重均为 MIT License**（权重发布在 Zenodo 3370489：<https://zenodo.org/records/3370489>），本仓库随源码分发由原 PyTorch 权重转换而来的 fp16 存储 ONNX 版本（固定 431 帧、n_fft=4096、hop=1024、44.1kHz 立体声，运行时 fp32 计算，复用混合相位重构）；训练数据 MUSDB18-HQ 以教育与研究用途为主，商用前请留意其条款。
 - **ONNX Runtime 1.32.0**（`com.microsoft.onnxruntime:onnxruntime-android`）— Microsoft 端侧推理引擎，MIT License，用于本地模型推理。
 - **jump3r 1.0.5** — Java 版 LAME MP3 编码器（de.sciss，<https://git.iem.at/sciss/jump3r>），**LGPL 2.1**；GitHub 仓库以 Base64 文本存放于 `android/app/bundled_assets/libs/jump3r-1.0.5.jar.b64`，构建时解码使用；本地源码包直接附带 `android/app/libs/jump3r-1.0.5.jar`。
 - **Flutter / material_ui / cupertino_icons** — 遵循各自的开源许可（Flutter 为 BSD-3-Clause）。
@@ -149,7 +150,7 @@ Two product principles guide the app:
 | Recording Library | Audition multitrack sessions, rename, delete, export, inspect tracks |
 | Audio Analysis | Spectrum, waveform, loudness, H1-A1 / H1-A3 metrics, voice profile, PDF report |
 | File Conversion | Video-to-audio and common audio format conversion |
-| Source Separation | On-device 4-stem separation (drums / bass / other / vocals) via HTDemucs ONNX, streaming inference, up to 6 minutes |
+| Source Separation | On-device 4-stem separation (drums / bass / other / vocals) via Open-Unmix umxhq ONNX (MIT, shipped in-repo), streaming inference, up to 6 minutes |
 | Audio Processing (Single Track) | Waveform/spectrum editing, selection processing, pitch shift, EQ, repair, effect chain, project import/export, import from projects (single / multitrack / composer) |
 | Multitrack Processing | Timeline editing, clip editing, fades, effect chain, mixdown / multi-channel export, project import/export, import from projects (single / multitrack / composer) |
 | Tuner | 12-TET, multiple instrument modes, custom A4 |
@@ -159,9 +160,9 @@ Two product principles guide the app:
 | HumComposer (Beta) | Pick a recording/audio → local melody transcription → style & mood → five-track arrangement by the on-device V0.2 model + rule baseline → preview / save to Composer / export MIDI & melody PDF |
 | Comping | Multi-take segment selection and crossfade assembly |
 | Metronome | Background playback, time signatures and subdivisions, tap tempo |
-| About | Version, author, repository link, open-source license, and AI-assistance statement (added in v0.1.0) |
+| About | Version, manual "Check for updates" (GitHub latest release → download progress → install), author, repository link, license, and AI-assistance statement |
 
-> The initial open-source baseline is `v0.0.17`; the current release `v0.2.0` is the second major version, reworking three areas: UI redesign (grouped home, landscape layout, smoother editing/mixing interactions, pudding animations, editor state layering), a closed mixing pipeline (true-peak limiting, TPDF dither, loudness metering, automatic mixing and mastering at -14 LUFS / -1 dBTP, reverb dry/wet + environment presets, distortion/delay/tremolo/phaser effects, one-tap denoise and vocal separation), and source separation (HTDemucs 4-stem ONNX on-device), plus the HumComposer V0.2 model.
+> The initial open-source baseline is `v0.0.17`; the current release `v0.2.1` switches source separation to the MIT-licensed Open-Unmix umxhq model (shipped in-repo) and adds a manual "Check for updates" flow on the About page; `v0.2.0` is the second major version (see the Chinese changelog above).
 
 ### Requirements & Build
 
@@ -175,7 +176,7 @@ flutter pub get
 flutter build apk --release
 ```
 
-Release builds use the debug signing key by default so the APK can be installed locally for evaluation. Replace it with your own release keystore before distributing on app stores. See `使用说明.md` for details.
+Since `v0.2.1`, release builds are signed with a dedicated release keystore referenced by `android/key.properties` (**not** committed; `.gitignore` excludes `key.properties`, `*.jks`, `*.keystore`). Without `key.properties` the build falls back to the debug key for local testing. See `使用说明.md` for details.
 
 Test scripts are not included in the source repository or source archive.
 
@@ -210,7 +211,7 @@ ShengJing was initiated, designed, and directed by **Guo Xinjie**. AI coding ass
 ### Third-Party Components
 
 - **HumComposer V0.2 model (`android/app/src/main/assets/hum_v0.2_kv.onnx`)** — project-owned on-device arrangement model, released under the Apache License 2.0 together with this repository; the training code is not open-sourced.
-- **HTDemucs model (`android/app/src/main/assets/htdemucs_fp16weights.onnx`)** — 4-stem separation model from Meta AI demucs (<https://github.com/facebookresearch/demucs>). Its **code is MIT, but the pretrained weights are for scientific purposes only** (the author stated the weights are not covered by MIT). The weights are therefore **not redistributed** with this open-source repository and must be obtained via the official channels (`torch.hub` / Hugging Face).
+- **Open-Unmix umxhq model (`android/app/src/main/assets/umxhq_{vocals,drums,bass,other}.onnx`)** — 4-stem separation model from sigsep's Open-Unmix (<https://github.com/sigsep/open-unmix-pytorch>, Stöter, Uhlich, Liutkus et al.). **Both the code and the umxhq pretrained weights are MIT-licensed** (weights published on Zenodo 3370489: <https://zenodo.org/records/3370489>). This repository redistributes fp16-stored ONNX conversions of the original PyTorch weights (fixed 431 frames, n_fft=4096, hop=1024, 44.1 kHz stereo, fp32 compute, mixture-phase reconstruction); the training dataset MUSDB18-HQ is intended mainly for educational and research use — check its terms before commercial reuse.
 - **ONNX Runtime 1.32.0** (`com.microsoft.onnxruntime:onnxruntime-android`) — Microsoft on-device inference engine, MIT License.
 - **jump3r 1.0.5** — Java port of the LAME MP3 encoder by de.sciss (<https://git.iem.at/sciss/jump3r>), **LGPL 2.1**; stored as Base64 text at `android/app/bundled_assets/libs/jump3r-1.0.5.jar.b64` in the GitHub repository and decoded during the Gradle build; local source archives include the JAR directly.
 - **Flutter / material_ui / cupertino_icons** — governed by their respective open-source licenses (Flutter is BSD-3-Clause).
