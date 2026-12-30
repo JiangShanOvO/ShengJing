@@ -15,6 +15,7 @@ import '../widgets/studio_overview.dart';
 import '../widgets/wave_detail_paint.dart';
 
 part 'audio_process_painters.dart';
+part 'audio_process_controller.dart';
 
 // ===========================================================================
 // 入口：单轨音频处理 · 工程库
@@ -80,88 +81,163 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
 
   StudioBridge get _bridge => widget.bridge;
 
-  Map<String, dynamic> _project = <String, dynamic>{};
-  String _pid = '';
-  String _tid = '';
-  String _trackName = '';
-  int _channels = 1;
-  int _rate = 48000;
-  double _duration = 0;
+  final StudioEditorController _c = StudioEditorController();
 
-  List<double> _peaks = [];
-  List<double> _wave = [];
-  double _waveZoom = 1.0; // 仅显示高度倍率：1.0 自动填满可见范围，不改任何音频数值
-  StudioWaveDetail? _waveDetail;
-  bool _waveLoading = false;
-  bool _waveError = false;
-  Timer? _waveTimer;
-  int _waveReq = 0;
-  int _revision = 0;
-  List<double> _markers = <double>[];
-  bool _loop = false;
-  bool _autoFollow = true; // AU 式播放自动翻页跟随
+  Map<String, dynamic> get _project => _c.project;
+  set _project(Map<String, dynamic> v) => _c.project = v;
+  String get _pid => _c.pid;
+  set _pid(String v) => _c.pid = v;
+  String get _tid => _c.tid;
+  set _tid(String v) => _c.tid = v;
+  String get _trackName => _c.trackName;
+  set _trackName(String v) => _c.trackName = v;
+  int get _channels => _c.channels;
+  set _channels(int v) => _c.channels = v;
+  int get _rate => _c.rate;
+  set _rate(int v) => _c.rate = v;
+  double get _duration => _c.duration;
+  set _duration(double v) => _c.duration = v;
 
-  int _view = _viewWave;
-  bool _dualView = false;
-  int _secondView = _viewSpec;
-  bool _handTool = false;
-  Map<String, dynamic>? _loudness;
-  bool _loudnessLoading = false;
-  int _loudReq = 0;
-  double _pxPerSec = 90;
-  double _scrollSec = 0;
-  double _stageW = 360;
-  double _stageH = 260;
+  List<double> get _peaks => _c.peaks;
+  set _peaks(List<double> v) => _c.peaks = v;
+  List<double> get _wave => _c.wave;
+  set _wave(List<double> v) => _c.wave = v;
+  double get _waveZoom => _c.waveZoom;
+  set _waveZoom(double v) => _c.waveZoom = v;
+  StudioWaveDetail? get _waveDetail => _c.waveDetail;
+  set _waveDetail(StudioWaveDetail? v) => _c.waveDetail = v;
+  bool get _waveLoading => _c.waveLoading;
+  set _waveLoading(bool v) => _c.waveLoading = v;
+  bool get _waveError => _c.waveError;
+  set _waveError(bool v) => _c.waveError = v;
+  Timer? get _waveTimer => _c.waveTimer;
+  set _waveTimer(Timer? v) => _c.waveTimer = v;
+  int get _waveReq => _c.waveReq;
+  set _waveReq(int v) => _c.waveReq = v;
+  int get _revision => _c.revision;
+  set _revision(int v) => _c.revision = v;
+  List<double> get _markers => _c.markers;
+  set _markers(List<double> v) => _c.markers = v;
+  bool get _loop => _c.loop;
+  set _loop(bool v) => _c.loop = v;
+  bool get _autoFollow => _c.autoFollow;
+  set _autoFollow(bool v) => _c.autoFollow = v;
 
-  double _playhead = 0;
-  double _selStart = 0;
-  double _selEnd = 0;
-  bool _hasSelection = false;
-  bool _hasFreqSel = false;
-  double _selFLow = 80;
-  double _selFHigh = 8000;
+  int get _view => _c.view;
+  set _view(int v) => _c.view = v;
+  bool get _dualView => _c.dualView;
+  set _dualView(bool v) => _c.dualView = v;
+  int get _secondView => _c.secondView;
+  set _secondView(int v) => _c.secondView = v;
+  bool get _handTool => _c.handTool;
+  set _handTool(bool v) => _c.handTool = v;
+  Map<String, dynamic>? get _loudness => _c.loudness;
+  set _loudness(Map<String, dynamic>? v) => _c.loudness = v;
+  bool get _loudnessLoading => _c.loudnessLoading;
+  set _loudnessLoading(bool v) => _c.loudnessLoading = v;
+  int get _loudReq => _c.loudReq;
+  set _loudReq(int v) => _c.loudReq = v;
+  double get _pxPerSec => _c.pxPerSec;
+  set _pxPerSec(double v) => _c.pxPerSec = v;
+  double get _scrollSec => _c.scrollSec;
+  set _scrollSec(double v) => _c.scrollSec = v;
+  double get _stageW => _c.stageW;
+  set _stageW(double v) => _c.stageW = v;
+  double get _stageH => _c.stageH;
+  set _stageH(double v) => _c.stageH = v;
 
-  bool _playing = false;
-  bool _paused = false;
-  bool _busy = false;
-  bool _previewBusy = false;
-  bool _chainDirty = false;
-  Timer? _poll;
-  int _previewToken = 0;
+  double get _playhead => _c.playhead;
+  set _playhead(double v) => _c.playhead = v;
+  double get _selStart => _c.selStart;
+  set _selStart(double v) => _c.selStart = v;
+  double get _selEnd => _c.selEnd;
+  set _selEnd(double v) => _c.selEnd = v;
+  bool get _hasSelection => _c.hasSelection;
+  set _hasSelection(bool v) => _c.hasSelection = v;
+  bool get _hasFreqSel => _c.hasFreqSel;
+  set _hasFreqSel(bool v) => _c.hasFreqSel = v;
+  double get _selFLow => _c.selFLow;
+  set _selFLow(double v) => _c.selFLow = v;
+  double get _selFHigh => _c.selFHigh;
+  set _selFHigh(double v) => _c.selFHigh = v;
 
-  Map<String, dynamic> _chain = defaultEffectChain();
+  bool get _playing => _c.playing;
+  set _playing(bool v) => _c.playing = v;
+  bool get _paused => _c.paused;
+  set _paused(bool v) => _c.paused = v;
+  bool get _busy => _c.busy;
+  set _busy(bool v) => _c.busy = v;
+  bool get _previewBusy => _c.previewBusy;
+  set _previewBusy(bool v) => _c.previewBusy = v;
+  bool get _chainDirty => _c.chainDirty;
+  set _chainDirty(bool v) => _c.chainDirty = v;
+  Timer? get _poll => _c.poll;
+  set _poll(Timer? v) => _c.poll = v;
+  int get _previewToken => _c.previewToken;
+  set _previewToken(int v) => _c.previewToken = v;
 
-  Map<String, dynamic>? _spectro;
-  bool _specLoading = false;
-  int _specFft = 2048;
-  String _specWindow = 'hann';
-  String _specScale = 'log';
-  double _specDbRange = 80;
-  int _specCols = 560;
-  ui.Image? _specImage;
-  int _specGen = 0;
+  Map<String, dynamic> get _chain => _c.chain;
+  set _chain(Map<String, dynamic> v) => _c.chain = v;
 
-  List<Map<String, dynamic>> _notes = [];
-  List<Map<String, dynamic>> _contour = [];
-  bool _pitchLoading = false;
-  bool _pitchLoaded = false;
-  String? _selectedNoteId;
+  Map<String, dynamic>? get _spectro => _c.spectro;
+  set _spectro(Map<String, dynamic>? v) => _c.spectro = v;
+  bool get _specLoading => _c.specLoading;
+  set _specLoading(bool v) => _c.specLoading = v;
+  int get _specFft => _c.specFft;
+  set _specFft(int v) => _c.specFft = v;
+  String get _specWindow => _c.specWindow;
+  set _specWindow(String v) => _c.specWindow = v;
+  String get _specScale => _c.specScale;
+  set _specScale(String v) => _c.specScale = v;
+  double get _specDbRange => _c.specDbRange;
+  set _specDbRange(double v) => _c.specDbRange = v;
+  int get _specCols => _c.specCols;
+  set _specCols(int v) => _c.specCols = v;
+  ui.Image? get _specImage => _c.specImage;
+  set _specImage(ui.Image? v) => _c.specImage = v;
+  int get _specGen => _c.specGen;
+  set _specGen(int v) => _c.specGen = v;
+
+  List<Map<String, dynamic>> get _notes => _c.notes;
+  set _notes(List<Map<String, dynamic>> v) => _c.notes = v;
+  List<Map<String, dynamic>> get _contour => _c.contour;
+  set _contour(List<Map<String, dynamic>> v) => _c.contour = v;
+  bool get _pitchLoading => _c.pitchLoading;
+  set _pitchLoading(bool v) => _c.pitchLoading = v;
+  bool get _pitchLoaded => _c.pitchLoaded;
+  set _pitchLoaded(bool v) => _c.pitchLoaded = v;
+  String? get _selectedNoteId => _c.selectedNoteId;
+  set _selectedNoteId(String? v) => _c.selectedNoteId = v;
 
   // 手势临时状态
-  double _gStartPx = 90;
-  double _gStartScroll = 0;
-  double _gStartFocalX = 0;
-  double _gStartFocalY = 0;
-  double _gScaleAtSwitch = 1;
-  double _gPinchStartZoom = 1.0;
-  double _gPinchVAtSwitch = 1.0;
-  double _gPinchHAtSwitch = 1.0;
-  String _gPinchAxis = '';
-  String _gMode = '';
-  double _gAnchorTime = 0;
-  double _gAnchorFreq = 1000;
-  String? _dragNoteId;
-  double _dragNoteSemis = 0;
+  double get _gStartPx => _c.gStartPx;
+  set _gStartPx(double v) => _c.gStartPx = v;
+  double get _gStartScroll => _c.gStartScroll;
+  set _gStartScroll(double v) => _c.gStartScroll = v;
+  double get _gStartFocalX => _c.gStartFocalX;
+  set _gStartFocalX(double v) => _c.gStartFocalX = v;
+  double get _gStartFocalY => _c.gStartFocalY;
+  set _gStartFocalY(double v) => _c.gStartFocalY = v;
+  double get _gScaleAtSwitch => _c.gScaleAtSwitch;
+  set _gScaleAtSwitch(double v) => _c.gScaleAtSwitch = v;
+  double get _gPinchStartZoom => _c.gPinchStartZoom;
+  set _gPinchStartZoom(double v) => _c.gPinchStartZoom = v;
+  double get _gPinchVAtSwitch => _c.gPinchVAtSwitch;
+  set _gPinchVAtSwitch(double v) => _c.gPinchVAtSwitch = v;
+  double get _gPinchHAtSwitch => _c.gPinchHAtSwitch;
+  set _gPinchHAtSwitch(double v) => _c.gPinchHAtSwitch = v;
+  String get _gPinchAxis => _c.gPinchAxis;
+  set _gPinchAxis(String v) => _c.gPinchAxis = v;
+  String get _gMode => _c.gMode;
+  set _gMode(String v) => _c.gMode = v;
+  double get _gAnchorTime => _c.gAnchorTime;
+  set _gAnchorTime(double v) => _c.gAnchorTime = v;
+  double get _gAnchorFreq => _c.gAnchorFreq;
+  set _gAnchorFreq(double v) => _c.gAnchorFreq = v;
+  String? get _dragNoteId => _c.dragNoteId;
+  set _dragNoteId(String? v) => _c.dragNoteId = v;
+  double get _dragNoteSemis => _c.dragNoteSemis;
+  set _dragNoteSemis(double v) => _c.dragNoteSemis = v;
 
   @override
   void initState() {
@@ -177,27 +253,24 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
   Future<void> _loadLoudness() async {
     if (_pid.isEmpty || _tid.isEmpty) return;
     final req = ++_loudReq;
-    if (mounted) setState(() => _loudnessLoading = true);
+    if (mounted) _c.refresh(() => _loudnessLoading = true);
     try {
       final res = await _bridge.loudness(_pid, trackId: _tid);
       if (!mounted || req != _loudReq) return;
-      setState(() {
+      _c.refresh(() {
         _loudness = res['ok'] == true ? res : null;
         _loudnessLoading = false;
       });
     } catch (_) {
-      if (mounted && req == _loudReq) setState(() => _loudnessLoading = false);
+      if (mounted && req == _loudReq) _c.refresh(() => _loudnessLoading = false);
     }
   }
 
   @override
   void dispose() {
-    _poll?.cancel();
-    _waveTimer?.cancel();
     _waveReq++;
     _bridge.previewStop();
-    _specImage?.dispose();
-    _specImage = null;
+    _c.dispose();
     super.dispose();
   }
 
@@ -205,7 +278,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     final res = await _bridge.getPresets();
     if (!mounted) return;
     if (res['ok'] == true && res['defaults'] is Map) {
-      setState(() => _chain = cloneChain(res['defaults']));
+      _c.refresh(() => _chain = cloneChain(res['defaults']));
     }
   }
 
@@ -274,7 +347,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
   }
 
   void _applyProject(Map<String, dynamic> p) {
-    setState(() {
+    _c.refresh(() {
       _adopt(p);
       _chainDirty = false;
     });
@@ -331,7 +404,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     final pid = _pid;
     final tid = _tid;
     if (mounted && (!_waveLoading || _waveError)) {
-      setState(() {
+      _c.refresh(() {
         _waveLoading = true;
         _waveError = false;
       });
@@ -340,20 +413,20 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       if (!mounted || req != _waveReq || pid != _pid || tid != _tid) return;
       final d = StudioWaveDetail.fromResult(res);
       if (d == null || d.columns <= 0 || d.data.isEmpty) {
-        setState(() {
+        _c.refresh(() {
           _waveLoading = false;
           _waveError = true;
         });
         return;
       }
-      setState(() {
+      _c.refresh(() {
         _waveDetail = d;
         _waveLoading = false;
         _waveError = false;
       });
     }).catchError((_) {
       if (!mounted || req != _waveReq || pid != _pid || tid != _tid) return;
-      setState(() {
+      _c.refresh(() {
         _waveLoading = false;
         _waveError = true;
       });
@@ -398,7 +471,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       final completed = res['completed'] == true;
       final pos = dblOf(res['positionSec'], _playhead);
       var moved = false;
-      setState(() {
+      _c.refresh(() {
         _playhead = pos.clamp(0.0, _duration).toDouble();
         if (completed || !playing) {
           _playing = false;
@@ -415,13 +488,13 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     if (_busy || _previewBusy) return;
     if (_playing) {
       await _bridge.previewPause();
-      if (mounted) setState(() => _playing = false);
+      if (mounted) _c.refresh(() => _playing = false);
       return;
     }
     if (_paused) {
       await _bridge.previewResume();
       if (mounted) {
-        setState(() => _playing = true);
+        _c.refresh(() => _playing = true);
         _startPolling();
       }
       return;
@@ -434,7 +507,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
   Future<void> _playSegment(double s, double e, {bool showBusy = false, bool includeChain = true}) async {
     if (_previewBusy) return;
     final token = ++_previewToken;
-    setState(() => _previewBusy = showBusy);
+    _c.refresh(() => _previewBusy = showBusy);
     try {
       final res = await _bridge.preview({
         'id': _pid,
@@ -446,7 +519,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       if (!mounted || token != _previewToken) return;
       if (res['ok'] == true) {
         var moved = false;
-        setState(() {
+        _c.refresh(() {
           _playing = true;
           _paused = false;
           _playhead = dblOf(res['positionSec'], s).clamp(0.0, _duration);
@@ -458,7 +531,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
         _snack(res['error']?.toString() ?? '试听失败');
       }
     } finally {
-      if (mounted && token == _previewToken) setState(() => _previewBusy = false);
+      if (mounted && token == _previewToken) _c.refresh(() => _previewBusy = false);
     }
   }
 
@@ -467,7 +540,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     _previewToken++;
     await _bridge.previewStop();
     if (!mounted) return;
-    setState(() {
+    _c.refresh(() {
       _playing = false;
       _paused = false;
       _previewBusy = false;
@@ -476,7 +549,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
 
   Future<void> _seekTo(double t) async {
     final target = t.clamp(0.0, _duration);
-    setState(() => _playhead = target);
+    _c.refresh(() => _playhead = target);
     if (_playing) {
       await _bridge.previewSeek(target);
     }
@@ -488,7 +561,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
   Future<Map<String, dynamic>> _runEdit(Map<String, dynamic> args) async {
     if (_busy) return <String, dynamic>{'ok': false, 'error': '正在处理，请稍候'};
     await _stopPlayback();
-    setState(() => _busy = true);
+    _c.refresh(() => _busy = true);
     try {
       final res = await _bridge.edit(<String, dynamic>{...args, 'id': _pid, 'trackId': _tid});
       if (res['ok'] == true) {
@@ -498,7 +571,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       }
       return res;
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _c.refresh(() => _busy = false);
     }
   }
 
@@ -512,10 +585,10 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     );
     if (!ok || !mounted) return;
     await _stopPlayback();
-    setState(() => _busy = true);
+    _c.refresh(() => _busy = true);
     final res = await _bridge.commitSingleToTrack(_pid);
     if (!mounted) return;
-    setState(() => _busy = false);
+    _c.refresh(() => _busy = false);
     if (res['ok'] == true) {
       _snack('已写回多轨音轨');
       Navigator.of(context).pop(true);
@@ -527,10 +600,10 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
   Future<void> _undo() async {
     if (_busy) return;
     await _stopPlayback();
-    setState(() => _busy = true);
+    _c.refresh(() => _busy = true);
     final res = await _bridge.undo(_pid);
     if (!mounted) return;
-    setState(() => _busy = false);
+    _c.refresh(() => _busy = false);
     if (res['ok'] == true) {
       _applyProject(res);
       _snack('已撤销');
@@ -542,10 +615,10 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
   Future<void> _redo() async {
     if (_busy) return;
     await _stopPlayback();
-    setState(() => _busy = true);
+    _c.refresh(() => _busy = true);
     final res = await _bridge.redo(_pid);
     if (!mounted) return;
-    setState(() => _busy = false);
+    _c.refresh(() => _busy = false);
     if (res['ok'] == true) {
       _applyProject(res);
       _snack('已重做');
@@ -555,7 +628,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
   }
 
   void _clearSelection() {
-    setState(() {
+    _c.refresh(() {
       _hasSelection = false;
       _hasFreqSel = false;
       _selStart = 0;
@@ -564,7 +637,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
   }
 
   void _selectAll() {
-    setState(() {
+    _c.refresh(() {
       _hasSelection = true;
       _selStart = 0;
       _selEnd = _duration;
@@ -596,7 +669,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
   Future<void> _loadSpectro({bool force = false}) async {
     if (_specLoading || (!force && _spectro != null)) return;
     final gen = ++_specGen;
-    setState(() => _specLoading = true);
+    _c.refresh(() => _specLoading = true);
     final res = await _bridge.spectrogram(
       _pid,
       _tid,
@@ -609,12 +682,12 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     );
     if (!mounted || gen != _specGen) return;
     if (res['ok'] != true) {
-      setState(() => _specLoading = false);
+      _c.refresh(() => _specLoading = false);
       _snack(res['error']?.toString() ?? '频谱分析失败');
       return;
     }
     // 先立即展示可交互的矢量频谱，不阻塞首帧；高分辨率位图在后台烘焙完成后无缝替换。
-    setState(() {
+    _c.refresh(() {
       _specLoading = false;
       _spectro = res;
     });
@@ -629,7 +702,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       img.dispose();
       return;
     }
-    setState(() {
+    _c.refresh(() {
       _specImage?.dispose();
       _specImage = img;
     });
@@ -745,7 +818,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     if (changed != true || !mounted) return;
     final isSame = fft == _specFft && win == _specWindow && scale == _specScale && db == _specDbRange && cols == _specCols;
     if (isSame) return;
-    setState(() {
+    _c.refresh(() {
       _specFft = fft;
       _specWindow = win;
       _specScale = scale;
@@ -757,10 +830,10 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
 
   Future<void> _loadPitch() async {
     if (_pitchLoading || _pitchLoaded) return;
-    setState(() => _pitchLoading = true);
+    _c.refresh(() => _pitchLoading = true);
     final res = await _bridge.pitchNotes(_pid, _tid);
     if (!mounted) return;
-    setState(() {
+    _c.refresh(() {
       _pitchLoading = false;
       _pitchLoaded = true;
       if (res['ok'] == true) {
@@ -772,7 +845,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
   }
 
   void _switchView(int v) {
-    setState(() {
+    _c.refresh(() {
       _view = v;
       if (_dualView && _secondView == v) _secondView = v == _viewSpec ? _viewWave : _viewSpec;
     });
@@ -783,7 +856,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
   void _zoomBy(double factor) {
     final center = _playhead.clamp(_visibleStart(), _visibleEnd());
     final newPx = (_pxPerSec * factor).clamp(10.0, _maxPxPerSec).toDouble();
-    setState(() {
+    _c.refresh(() {
       _pxPerSec = newPx;
       _scrollSec = (center - (_stageW / newPx) * 0.5).clamp(0.0, math.max(0.0, _duration - _stageW / newPx));
     });
@@ -791,7 +864,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
   }
 
   void _fitView() {
-    setState(() {
+    _c.refresh(() {
       _pxPerSec = (_stageW / math.max(0.05, _duration)).clamp(8.0, _maxPxPerSec).toDouble();
       _scrollSec = 0;
     });
@@ -807,7 +880,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     final span = _selEnd - _selStart;
     final newPx = (_stageW / span).clamp(10.0, _maxPxPerSec).toDouble();
     final vis = _stageW / newPx;
-    setState(() {
+    _c.refresh(() {
       _pxPerSec = newPx;
       _scrollSec = ( _selStart - vis * 0.03).clamp(0.0, math.max(0.0, _duration - vis)).toDouble();
     });
@@ -817,7 +890,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
   void _onOverviewViewStart(double s) {
     final ns = s.clamp(0.0, _maxScroll()).toDouble();
     if ((ns - _scrollSec).abs() < 1e-4) return;
-    setState(() => _scrollSec = ns);
+    _c.refresh(() => _scrollSec = ns);
     _scheduleWaveDetail();
   }
 
@@ -830,7 +903,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     final maxS = math.max(0.0, _duration - visNow);
     final ns = scrollSec.clamp(0.0, maxS).toDouble();
     if ((newPx - _pxPerSec).abs() < 0.01 && (ns - _scrollSec).abs() < 1e-4) return;
-    setState(() {
+    _c.refresh(() {
       _pxPerSec = newPx;
       _scrollSec = ns;
     });
@@ -839,14 +912,14 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
 
   void _centerOnTime(double t) {
     final vis = _visibleDur();
-    setState(() => _scrollSec = (t - vis * 0.5).clamp(0.0, _maxScroll()).toDouble());
+    _c.refresh(() => _scrollSec = (t - vis * 0.5).clamp(0.0, _maxScroll()).toDouble());
     _scheduleWaveDetail();
   }
 
   Future<void> _toggleLoop() async {
     if (_busy || _previewBusy) return;
     final next = !_loop;
-    setState(() => _loop = next);
+    _c.refresh(() => _loop = next);
     if (_playing || _paused) {
       final double s;
       final double e;
@@ -990,16 +1063,21 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final landscape = MediaQuery.orientationOf(context) == Orientation.landscape;
-    return StudioWorkbenchScaffold(
-      topBar: landscape
-          ? null
-          : StudioTopBar(
-              title: _projTitle,
-              subtitle: '单轨 · $_trackName · $_rateTxt kHz · ${_channels == 2 ? '立体声' : '单声道'} · ${_busy ? '处理中…' : '自动保存 r$_revision'}',
-              actions: _topActions(),
-            ),
-      body: _editorBody(context),
+    return ListenableBuilder(
+      listenable: _c,
+      builder: (context, _) {
+        final landscape = MediaQuery.orientationOf(context) == Orientation.landscape;
+        return StudioWorkbenchScaffold(
+          topBar: landscape
+              ? null
+              : StudioTopBar(
+                  title: _projTitle,
+                  subtitle: '单轨 · $_trackName · $_rateTxt kHz · ${_channels == 2 ? '立体声' : '单声道'} · ${_busy ? '处理中…' : '自动保存 r$_revision'}',
+                  actions: _topActions(),
+                ),
+          body: _editorBody(context),
+        );
+      },
     );
   }
 
@@ -1228,15 +1306,15 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
               unit: '×',
               hint: '1.00× = 自动填满可见区全范围（按可见区最大振幅归一化）',
               accent: StudioColors.cyan,
-              onChanged: (v) => setState(() => _waveZoom = v),
+              onChanged: (v) => _c.refresh(() => _waveZoom = v),
             ),
             const SizedBox(height: 8),
             Row(children: [
-              Expanded(child: StudioChip(label: '自动 1.0×', active: (_waveZoom - 1.0).abs() < 0.01, accent: StudioColors.green, onTap: () => setState(() => _waveZoom = 1.0))),
+              Expanded(child: StudioChip(label: '自动 1.0×', active: (_waveZoom - 1.0).abs() < 0.01, accent: StudioColors.green, onTap: () => _c.refresh(() => _waveZoom = 1.0))),
               const SizedBox(width: 6),
-              Expanded(child: StudioChip(label: '2.0×', active: (_waveZoom - 2.0).abs() < 0.01, accent: StudioColors.amber, onTap: () => setState(() => _waveZoom = 2.0))),
+              Expanded(child: StudioChip(label: '2.0×', active: (_waveZoom - 2.0).abs() < 0.01, accent: StudioColors.amber, onTap: () => _c.refresh(() => _waveZoom = 2.0))),
               const SizedBox(width: 6),
-              Expanded(child: StudioChip(label: '4.0×', active: (_waveZoom - 4.0).abs() < 0.01, accent: StudioColors.coral, onTap: () => setState(() => _waveZoom = 4.0))),
+              Expanded(child: StudioChip(label: '4.0×', active: (_waveZoom - 4.0).abs() < 0.01, accent: StudioColors.coral, onTap: () => _c.refresh(() => _waveZoom = 4.0))),
             ]),
           ]),
         );
@@ -1312,7 +1390,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
           active: _dualView,
           accent: StudioColors.violet,
           onTap: () {
-            setState(() {
+            _c.refresh(() {
               _dualView = !_dualView;
               if (_dualView && _secondView == _view) _secondView = _view == _viewSpec ? _viewWave : _viewSpec;
             });
@@ -1328,7 +1406,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
             active: true,
             accent: StudioColors.amber,
             onTap: () {
-              setState(() {
+              _c.refresh(() {
                 var nxt = (_secondView + 1) % 3;
                 if (nxt == _view) nxt = (nxt + 1) % 3;
                 _secondView = nxt;
@@ -1351,8 +1429,8 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       max: 8.0,
       accent: StudioColors.cyan,
       compact: compact,
-      onChanged: (v) => setState(() => _waveZoom = v),
-      onReset: () => setState(() => _waveZoom = 1.0),
+      onChanged: (v) => _c.refresh(() => _waveZoom = v),
+      onReset: () => _c.refresh(() => _waveZoom = 1.0),
       onOpenSheet: _openWaveHeightSheet,
     );
 
@@ -1363,7 +1441,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
         compact: compact,
         size: 18,
         tooltip: _handTool ? '平移工具（点按切回选择）' : '选择工具（点按切到平移）',
-        onTap: () => setState(() => _handTool = !_handTool),
+        onTap: () => _c.refresh(() => _handTool = !_handTool),
       ),
       StudioIcon(icon: Icons.zoom_out_rounded, compact: compact, size: 18, tooltip: '缩小', onTap: () => _zoomBy(0.72)),
       StudioIcon(icon: Icons.zoom_in_rounded, compact: compact, size: 18, tooltip: '放大', onTap: () => _zoomBy(1.38)),
@@ -1376,7 +1454,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
         compact: compact,
         size: 18,
         tooltip: _autoFollow ? '自动跟随播放：开（播放时翻页跟随）' : '自动跟随播放：关',
-        onTap: () => setState(() => _autoFollow = !_autoFollow),
+        onTap: () => _c.refresh(() => _autoFollow = !_autoFollow),
       ),
       StudioIcon(
         icon: Icons.zoom_in_map_rounded,
@@ -1465,7 +1543,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
         _gMode = 'pitchDrag';
         _dragNoteId = hit['id']?.toString();
         _dragNoteSemis = 0;
-        setState(() => _selectedNoteId = _dragNoteId);
+        _c.refresh(() => _selectedNoteId = _dragNoteId);
         return;
       }
       _gMode = 'pan';
@@ -1543,7 +1621,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
         if (_gPinchAxis == 'amp') {
           final nz = (_gPinchStartZoom * relV).clamp(0.25, 8.0).toDouble();
           if ((nz - _waveZoom).abs() > 0.0005) {
-            setState(() => _waveZoom = nz);
+            _c.refresh(() => _waveZoom = nz);
           }
           return;
         }
@@ -1553,7 +1631,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       final newPx = (_gStartPx * rel).clamp(10.0, _maxPxPerSec).toDouble();
       final anchorTime = _gStartScroll + _gStartFocalX / _gStartPx;
       final newScroll = (anchorTime - d.localFocalPoint.dx / newPx).clamp(0.0, math.max(0.0, _duration - _stageW / newPx)).toDouble();
-      setState(() {
+      _c.refresh(() {
         _pxPerSec = newPx;
         _scrollSec = newScroll;
       });
@@ -1565,18 +1643,18 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       final range = _pitchRange();
       final plotH = math.max(1.0, _stageH - 24 - 10);
       final deltaMidi = -(d.localFocalPoint.dy - _gStartFocalY) / plotH * (range[1] - range[0]);
-      setState(() => _dragNoteSemis = deltaMidi.clamp(-12.0, 12.0).toDouble());
+      _c.refresh(() => _dragNoteSemis = deltaMidi.clamp(-12.0, 12.0).toDouble());
       return;
     }
     if (_gMode == 'pan') {
       final newScroll = (_gStartScroll - (d.localFocalPoint.dx - _gStartFocalX) / _pxPerSec).clamp(0.0, _maxScroll());
-      setState(() => _scrollSec = newScroll);
+      _c.refresh(() => _scrollSec = newScroll);
       _scheduleWaveDetail();
       return;
     }
     if (_gMode == 'select') {
       final t = _timeAtDx(d.localFocalPoint.dx);
-      setState(() {
+      _c.refresh(() {
         _hasSelection = true;
         _hasFreqSel = false;
         _selStart = math.min(_gAnchorTime, t);
@@ -1589,7 +1667,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       final t = _timeAtDx(d.localFocalPoint.dx);
       final plotH = math.max(1.0, _stageH - 24);
       final f = _freqAtDy((d.localFocalPoint.dy - 24).clamp(0.0, plotH), plotH);
-      setState(() {
+      _c.refresh(() {
         _hasSelection = true;
         _hasFreqSel = true;
         _selStart = math.min(_gAnchorTime, t);
@@ -1611,7 +1689,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     if (mode == 'pitchDrag' && _dragNoteId != null) {
       final id = _dragNoteId!;
       final semis = _dragNoteSemis;
-      setState(() {
+      _c.refresh(() {
         _dragNoteId = null;
         _dragNoteSemis = 0;
       });
@@ -1788,10 +1866,10 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       }
     }
     if (hit != null) {
-      setState(() => _selectedNoteId = hit!['id']?.toString());
+      _c.refresh(() => _selectedNoteId = hit!['id']?.toString());
       _openNoteSheet(hit);
     } else {
-      setState(() => _selectedNoteId = null);
+      _c.refresh(() => _selectedNoteId = null);
       _seekTo(t);
     }
   }
@@ -2153,7 +2231,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       child: StatefulBuilder(builder: (ctx, setSheet) {
         void sync() {
           setSheet(() {});
-          setState(() => _chainDirty = true);
+          _c.refresh(() => _chainDirty = true);
         }
 
         return ListView(
@@ -2387,7 +2465,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       }),
     );
     if (applied == null || !mounted) return;
-    setState(() {
+    _c.refresh(() {
       _chain = cloneChain(applied['chain']);
       _chainDirty = true;
     });
@@ -2412,7 +2490,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
           label: '重置',
           compact: true,
           onTap: () {
-            setState(() {
+            _c.refresh(() {
               _chain = defaultEffectChain();
               _chainDirty = true;
             });
@@ -2458,7 +2536,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
                     } else {
                       (_chain[k] as Map<String, dynamic>)['enabled'] = v;
                     }
-                    setState(() => _chainDirty = true);
+                    _c.refresh(() => _chainDirty = true);
                     setSheet(() {});
                   }, onTap: k == 'eq' ? _openEqSheet : () => _openModuleSheet(k, it['title'] as String, it['icon'] as IconData, it['color'] as Color));
                 }),
@@ -2561,7 +2639,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       child: StatefulBuilder(builder: (ctx, setSheet) {
         void sync() {
           setSheet(() {});
-          setState(() => _chainDirty = true);
+          _c.refresh(() => _chainDirty = true);
         }
 
         return ListView(
@@ -2682,7 +2760,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       child: StatefulBuilder(builder: (ctx, setSheet) {
         void sync() {
           setSheet(() {});
-          setState(() => _chainDirty = true);
+          _c.refresh(() => _chainDirty = true);
         }
 
         return ListView(
@@ -2840,7 +2918,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
         chain: _chain,
         accent: StudioColors.amber,
         hasSelection: _hasSelection,
-        onChanged: () => setState(() => _chainDirty = true),
+        onChanged: () => _c.refresh(() => _chainDirty = true),
         onPreview: () {
           Navigator.pop(context);
           final s = _hasSelection ? _selStart : _playhead.clamp(0.0, math.max(0.0, _duration - 0.05)).toDouble();
