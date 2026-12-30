@@ -702,7 +702,22 @@ object StudioDsp {
                 for (f in 0 until frames) {
                     var peak = 0.0
                     val end = min(frames - 1, f + look)
-                    for (j in f..end) { val a = abs(src[j].toDouble()); if (a > peak) peak = a }
+                    val tp = bool(lim, "truePeak", true)
+                    for (j in f..end) {
+                        val a = abs(src[j].toDouble()); if (a > peak) peak = a
+                        if (tp && j < frames - 1) {
+                            // 4 倍过采样近似真峰值（Catmull-Rom 插值），减少样点间峰值漏检
+                            val p0 = src[if (j > 0) j - 1 else 0].toDouble()
+                            val p1 = src[j].toDouble()
+                            val p2 = src[j + 1].toDouble()
+                            val p3 = src[if (j + 2 < frames) j + 2 else frames - 1].toDouble()
+                            for (k in 1..3) {
+                                val t = k / 4.0
+                                val v = 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t)
+                                if (abs(v) > peak) peak = abs(v)
+                            }
+                        }
+                    }
                     val need = if (peak > ceil) ceil / peak else 1.0
                     gainEnv = if (need < gainEnv) need else relCoef * gainEnv + (1 - relCoef) * need
                     var v = src[f] * gainEnv
@@ -718,6 +733,8 @@ object StudioDsp {
         }
 
         val out = ShortArray(pcm.size)
+        val ditherOn = bool(chain, "dither", false) || num(sub(chain, "normalize"), "dither", 0.0) >= 0.5
+        var rng = 0x1234567
         for (f in 0 until frames) {
             for (c in 0 until channels) {
                 var v: Double = chans[c][f].toDouble()
@@ -728,6 +745,14 @@ object StudioDsp {
                 } else {
                     if (v > ceil) v = ceil
                     if (v < -ceil) v = -ceil
+                }
+                if (ditherOn) {
+                    // TPDF 抖动（±1 LSB 三角分布），降低 16bit 截断带来的量化失真
+                    rng = rng * 1103515245 + 12345
+                    val r1 = ((rng ushr 16) and 0x7fff) / 32768.0
+                    rng = rng * 1103515245 + 12345
+                    val r2 = ((rng ushr 16) and 0x7fff) / 32768.0
+                    v += (r1 - r2) / 32768.0
                 }
                 out[f * channels + c] = (v.coerceIn(-1.0, 1.0) * 32767.0).roundToInt().coerceIn(-32768, 32767).toShort()
             }

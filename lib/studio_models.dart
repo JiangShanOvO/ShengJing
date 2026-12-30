@@ -66,6 +66,9 @@ class StudioBridge {
   Future<Map<String, dynamic>> edit(Map<String, dynamic> args) => call('studioEdit', args);
   Future<Map<String, dynamic>> loudness(String id, {String? trackId}) =>
       call('studioLoudness', {'id': id, if (trackId != null && trackId.isNotEmpty) 'trackId': trackId});
+  Future<Map<String, dynamic>> autoMaster(String id, {double targetLufs = -14.0, double targetPeak = -1.0, String character = 'balanced'}) =>
+      call('studioAutoMaster', {'id': id, 'targetLufs': targetLufs, 'targetPeak': targetPeak, 'character': character});
+  Future<Map<String, dynamic>> autoMix(String id) => call('studioAutoMix', {'id': id});
   Future<Map<String, dynamic>> undo(String id) => call('studioUndo', {'id': id});
   Future<Map<String, dynamic>> redo(String id) => call('studioRedo', {'id': id});
   Future<Map<String, dynamic>> updateTrack(Map<String, dynamic> args) => call('studioUpdateTrack', args);

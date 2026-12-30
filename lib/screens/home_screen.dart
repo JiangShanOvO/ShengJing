@@ -185,18 +185,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   totalBytes: totalBytes,
                   recording: recording,
                 ),
-                SectionHeader(
-                  title: '工作台',
-                  subtitle: '录音、分析、处理与音乐工具',
-                  padding: EdgeInsets.fromLTRB(2, 22, 2, 10),
-                ),
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 11,
-                  crossAxisSpacing: 11,
-                  childAspectRatio: 1.34,
+                _ToolSection(
+                  title: '创作 · 录音',
+                  subtitle: '从录音到混音的主流程',
                   children: [
                     _ToolTile(
                       title: '录音台',
@@ -208,24 +199,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       onTapWithRect: (rect, point) => _go(AppDest.studio, rect),
                     ),
                     _ToolTile(
-                      title: '录音库',
-                      subtitle: '试听分轨 · 重命名 · 导出',
-                      icon: Icons.library_music_rounded,
-                      accent: AppColors.blue700,
-                      accentSoft: AppColors.sky100,
-                      tag: 'LIB',
-                      onTapWithRect: (rect, point) => _go(AppDest.library, rect),
-                    ),
-                    _ToolTile(
-                      title: '音频处理',
-                      subtitle: '单轨剪辑 · 变调 · EQ · 修复',
-                      icon: Icons.tune_rounded,
-                      accent: const Color(0xFF1C8F8C),
-                      accentSoft: const Color(0xFFE2F4F2),
-                      tag: 'EDIT',
-                      onTapWithRect: (rect, point) => _go(AppDest.process, rect),
-                    ),
-                    _ToolTile(
                       title: '多轨处理',
                       subtitle: '多轨剪辑 · 混音 · 多声道导出',
                       icon: Icons.graphic_eq_rounded,
@@ -233,24 +206,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       accentSoft: const Color(0xFFECE9FF),
                       tag: 'MIX',
                       onTapWithRect: (rect, point) => _go(AppDest.multiProcess, rect),
-                    ),
-                    _ToolTile(
-                      title: '调音器',
-                      subtitle: '十二平均律 · 多乐器 · 自定义 A4',
-                      icon: Icons.ssid_chart_rounded,
-                      accent: const Color(0xFF3E8E5E),
-                      accentSoft: const Color(0xFFE6F4EC),
-                      tag: 'TUNE',
-                      onTapWithRect: (rect, point) => _go(AppDest.tuner, rect),
-                    ),
-                    _ToolTile(
-                      title: '和声检测',
-                      subtitle: '和弦识别 · 调性分析 · 录音比对',
-                      icon: Icons.queue_music_rounded,
-                      accent: const Color(0xFFB06A1E),
-                      accentSoft: const Color(0xFFFFF1DC),
-                      tag: 'CHORD',
-                      onTapWithRect: (rect, point) => _go(AppDest.harmony, rect),
                     ),
                     _ToolTile(
                       title: '编曲',
@@ -262,14 +217,20 @@ class _HomeScreenState extends State<HomeScreen> {
                       onTapWithRect: (rect, point) => _go(AppDest.composer, rect),
                     ),
                     _ToolTile(
-                      title: '扒谱器',
-                      subtitle: '听音记谱 · 钢琴卷帘 · 存编曲/MIDI',
-                      icon: Icons.assignment_outlined,
-                      accent: const Color(0xFF2A7B9B),
-                      accentSoft: const Color(0xFFE3F3FA),
-                      tag: 'SCORE',
-                      onTapWithRect: (rect, point) => _go(AppDest.transcriber, rect),
+                      title: '音频处理',
+                      subtitle: '单轨剪辑 · 变调 · EQ · 修复',
+                      icon: Icons.tune_rounded,
+                      accent: const Color(0xFF1C8F8C),
+                      accentSoft: const Color(0xFFE2F4F2),
+                      tag: 'EDIT',
+                      onTapWithRect: (rect, point) => _go(AppDest.process, rect),
                     ),
+                  ],
+                ),
+                _ToolSection(
+                  title: '哼作 · 扒谱',
+                  subtitle: 'AI 辅助创作与记谱',
+                  children: [
                     _ToolTile(
                       title: '哼作',
                       subtitle: '哼唱转谱 · 曲风情绪编配 · 多轨 MIDI',
@@ -280,6 +241,24 @@ class _HomeScreenState extends State<HomeScreen> {
                       onTapWithRect: (rect, point) => _go(AppDest.humComposer, rect),
                     ),
                     _ToolTile(
+                      title: '扒谱器',
+                      subtitle: '听音记谱 · 钢琴卷帘 · 存编曲/MIDI',
+                      icon: Icons.assignment_outlined,
+                      accent: const Color(0xFF2A7B9B),
+                      accentSoft: const Color(0xFFE3F3FA),
+                      tag: 'SCORE',
+                      onTapWithRect: (rect, point) => _go(AppDest.transcriber, rect),
+                    ),
+                    _ToolTile(
+                      title: '和声检测',
+                      subtitle: '和弦识别 · 调性分析 · 录音比对',
+                      icon: Icons.queue_music_rounded,
+                      accent: const Color(0xFFB06A1E),
+                      accentSoft: const Color(0xFFFFF1DC),
+                      tag: 'CHORD',
+                      onTapWithRect: (rect, point) => _go(AppDest.harmony, rect),
+                    ),
+                    _ToolTile(
                       title: '拼接台',
                       subtitle: '多 take 挑段拼接 · 自动交叉淡化',
                       icon: Icons.call_split_rounded,
@@ -288,15 +267,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       tag: 'COMP',
                       onTapWithRect: (rect, point) => _go(AppDest.comping, rect),
                     ),
-                    _ToolTile(
-                      title: '节拍器',
-                      subtitle: '后台播放 · 拍号/细分 · Tap 测速',
-                      icon: Icons.timer_outlined,
-                      accent: const Color(0xFFC2603E),
-                      accentSoft: const Color(0xFFFFEEDF),
-                      tag: 'BEAT',
-                      onTapWithRect: (rect, point) => _go(AppDest.metronome, rect),
-                    ),
+                  ],
+                ),
+                _ToolSection(
+                  title: '分析 · 资料',
+                  subtitle: '音频测量、转换与录音管理',
+                  children: [
                     _ToolTile(
                       title: '音频分析',
                       subtitle: '频谱曲线 · 声学指标 · 声音画像（PDF）',
@@ -316,6 +292,39 @@ class _HomeScreenState extends State<HomeScreen> {
                       onTapWithRect: (rect, point) => _go(AppDest.convert, rect),
                     ),
                     _ToolTile(
+                      title: '录音库',
+                      subtitle: '试听分轨 · 重命名 · 导出',
+                      icon: Icons.library_music_rounded,
+                      accent: AppColors.blue700,
+                      accentSoft: AppColors.sky100,
+                      tag: 'LIB',
+                      onTapWithRect: (rect, point) => _go(AppDest.library, rect),
+                    ),
+                    _ToolTile(
+                      title: '调音器',
+                      subtitle: '十二平均律 · 多乐器 · 自定义 A4',
+                      icon: Icons.ssid_chart_rounded,
+                      accent: const Color(0xFF3E8E5E),
+                      accentSoft: const Color(0xFFE6F4EC),
+                      tag: 'TUNE',
+                      onTapWithRect: (rect, point) => _go(AppDest.tuner, rect),
+                    ),
+                  ],
+                ),
+                _ToolSection(
+                  title: '实用工具',
+                  subtitle: '节拍器与偏好设置',
+                  children: [
+                    _ToolTile(
+                      title: '节拍器',
+                      subtitle: '后台播放 · 拍号/细分 · Tap 测速',
+                      icon: Icons.timer_outlined,
+                      accent: const Color(0xFFC2603E),
+                      accentSoft: const Color(0xFFFFEEDF),
+                      tag: 'BEAT',
+                      onTapWithRect: (rect, point) => _go(AppDest.metronome, rect),
+                    ),
+                    _ToolTile(
                       title: '设置',
                       subtitle: '主题色系 · 夜间模式 · 应用图标',
                       icon: Icons.settings_rounded,
@@ -333,6 +342,40 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+/// 首页分区：标题 + 自适应列数的工作台网格。
+class _ToolSection extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final List<Widget> children;
+  const _ToolSection({required this.title, required this.subtitle, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(title: title, subtitle: subtitle, padding: const EdgeInsets.fromLTRB(2, 20, 2, 9)),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final w = constraints.maxWidth;
+            final columns = w >= 780 ? 4 : (w >= 600 ? 3 : 2);
+            final aspect = columns >= 4 ? 1.48 : (columns == 3 ? 1.42 : 1.34);
+            return GridView.count(
+              crossAxisCount: columns,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 11,
+              crossAxisSpacing: 11,
+              childAspectRatio: aspect,
+              children: children,
+            );
+          },
+        ),
+      ],
     );
   }
 }
@@ -384,87 +427,108 @@ class _ProjectOverviewCard extends StatelessWidget {
             bottom: -56,
             child: Container(width: 112, height: 112, decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.07))),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(17, 16, 17, 15),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(13)),
-                      child: const Icon(Icons.folder_copy_rounded, size: 21, color: Colors.white),
+          LayoutBuilder(
+            builder: (context, cons) {
+              final wide = cons.maxWidth >= 620;
+              final titleRow = Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(13)),
+                    child: const Icon(Icons.folder_copy_rounded, size: 21, color: Colors.white),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('工程文件', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.78), letterSpacing: 0.3)),
+                        const SizedBox(height: 2),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text(loading ? '—' : '$total', style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: Colors.white, height: 1.05)),
+                            const SizedBox(width: 5),
+                            Text('个', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.78))),
+                          ],
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 11),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: recording ? AppColors.orange : Colors.white.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(100),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(recording ? Icons.fiber_manual_record_rounded : Icons.library_music_rounded, size: 12, color: Colors.white),
+                        const SizedBox(width: 4),
+                        Text(recording ? '录音中' : '录音 $recordingCount 条', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Colors.white)),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+              final statsRow = Row(
+                children: [
+                  Expanded(child: _MiniStat(label: '单轨工程', value: loading ? '—' : '$single', icon: Icons.tune_rounded)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _MiniStat(label: '多轨工程', value: loading ? '—' : '$multi', icon: Icons.graphic_eq_rounded)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _MiniStat(label: '编曲工程', value: loading ? '—' : '$composer', icon: Icons.piano_rounded)),
+                ],
+              );
+              final footerBox = Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+                child: Row(
+                  children: [
+                    Icon(Icons.sd_storage_rounded, size: 14, color: Colors.white.withValues(alpha: 0.8)),
+                    const SizedBox(width: 6),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('工程文件', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.78), letterSpacing: 0.3)),
-                          const SizedBox(height: 2),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.baseline,
-                            textBaseline: TextBaseline.alphabetic,
-                            children: [
-                              Text(loading ? '—' : '$total', style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: Colors.white, height: 1.05)),
-                              const SizedBox(width: 5),
-                              Text('个', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.78))),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: recording ? AppColors.orange : Colors.white.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(100),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(recording ? Icons.fiber_manual_record_rounded : Icons.library_music_rounded, size: 12, color: Colors.white),
-                          const SizedBox(width: 4),
-                          Text(recording ? '录音中' : '录音 $recordingCount 条', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Colors.white)),
-                        ],
+                      child: Text(
+                        '录音 $recordingCount 条 · 分轨 $trackCount 轨 · 占用 ${totalBytes > 0 ? formatBytes(totalBytes) : '0 B'}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 10.6, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.92), height: 1.2),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 13),
-                Row(
-                  children: [
-                    Expanded(child: _MiniStat(label: '单轨工程', value: loading ? '—' : '$single', icon: Icons.tune_rounded)),
-                    const SizedBox(width: 8),
-                    Expanded(child: _MiniStat(label: '多轨工程', value: loading ? '—' : '$multi', icon: Icons.graphic_eq_rounded)),
-                    const SizedBox(width: 8),
-                    Expanded(child: _MiniStat(label: '编曲工程', value: loading ? '—' : '$composer', icon: Icons.piano_rounded)),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+              );
+              if (wide) {
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Icon(Icons.sd_storage_rounded, size: 14, color: Colors.white.withValues(alpha: 0.8)),
-                      const SizedBox(width: 6),
+                      Expanded(flex: 5, child: titleRow),
+                      const SizedBox(width: 20),
                       Expanded(
-                        child: Text(
-                          '录音 $recordingCount 条 · 分轨 $trackCount 轨 · 占用 ${totalBytes > 0 ? formatBytes(totalBytes) : '0 B'}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 10.6, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.92), height: 1.2),
+                        flex: 7,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [statsRow, const SizedBox(height: 8), footerBox],
                         ),
                       ),
                     ],
                   ),
+                );
+              }
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(17, 16, 17, 15),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [titleRow, const SizedBox(height: 13), statsRow, const SizedBox(height: 10), footerBox],
                 ),
-              ],
-            ),
+              );
+            },
           ),
         ],
       ),

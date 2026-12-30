@@ -2668,6 +2668,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     ],
     'normalize': [
       _ParamSpec('targetDb', '目标峰值', -24, 0, 1, ' dBFS', '常用 -1.0'),
+      _ParamSpec('dither', 'TPDF 抖动 Dither', 0, 1, 0, '', '≥0.5 开启，降低 16bit 量化失真'),
     ],
   };
 

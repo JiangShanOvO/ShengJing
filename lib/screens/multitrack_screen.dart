@@ -2255,6 +2255,36 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
             ],
             const SizedBox(height: 4),
             StudioButton(
+              label: '自动混音（按角色平衡增益/声像）',
+              icon: Icons.auto_awesome_rounded,
+              onTap: _busy
+                  ? null
+                  : () async {
+                      final res = await _bridge.autoMix(_pid);
+                      if (!mounted) return;
+                      if (res['ok'] == true) {
+                        final rows = res['tracks'];
+                        if (rows is List && rows.isNotEmpty) {
+                          setSheet(() {
+                            for (final r in rows) {
+                              if (r is Map) {
+                                final tid = r['id']?.toString() ?? '';
+                                if (gains.containsKey(tid)) {
+                                  gains[tid] = dblOf(r['gainDb']);
+                                  pans[tid] = dblOf(r['pan']);
+                                }
+                              }
+                            }
+                          });
+                          _snack('已生成自动混音建议（参考角色：${res['refRole'] ?? '—'}），可继续手动调，点「应用」生效');
+                        }
+                      } else {
+                        _snack(res['error']?.toString() ?? '自动混音失败');
+                      }
+                    },
+            ),
+            const SizedBox(height: 8),
+            StudioButton(
               label: '应用混音台设置',
               icon: Icons.check_rounded,
               primary: true,
@@ -2633,6 +2663,38 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
     );
   }
 
+  Widget _masterSummary(Map<String, dynamic> m) {
+    final before = m['before'];
+    final after = m['after'];
+    String lu(Object? v) => v is num ? v.toStringAsFixed(1) : '—';
+    String pick(Object? map, String key) => map is Map ? lu(map[key]) : '—';
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: StudioColors.panel3, borderRadius: BorderRadius.circular(12)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text('原声', style: TextStyle(fontSize: 10, color: StudioColors.muted))),
+          Expanded(child: Text('母带', style: TextStyle(fontSize: 10, color: StudioColors.muted))),
+        ]),
+        const SizedBox(height: 3),
+        Row(children: [
+          Expanded(child: Text('${pick(before, 'integratedLufs')} LUFS', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: StudioColors.ink))),
+          Expanded(child: Text('${pick(after, 'integratedLufs')} LUFS', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: StudioColors.green))),
+        ]),
+        Row(children: [
+          Expanded(child: Text('峰值 ${pick(before, 'truePeakDb')} dBTP', style: TextStyle(fontSize: 10.5, color: StudioColors.muted))),
+          Expanded(child: Text('峰值 ${pick(after, 'truePeakDb')} dBTP', style: TextStyle(fontSize: 10.5, color: StudioColors.muted))),
+        ]),
+        if (m['gainDb'] is num) ...[
+          const SizedBox(height: 3),
+          Text('增益 ${(m['gainDb'] as num).toStringAsFixed(1)} dB · ${m['character'] ?? ''}', style: TextStyle(fontSize: 10.5, color: StudioColors.soft)),
+        ],
+        const SizedBox(height: 3),
+        Text('已保存到 下载/声镜/母带/（含原声 A/B 参考）', style: TextStyle(fontSize: 10, color: StudioColors.muted)),
+      ]),
+    );
+  }
+
   Future<void> _openExportSheet() async {
     String container = 'wav';
     int bits = 24;
@@ -2643,6 +2705,8 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
     bool exporting = false;
     Map<String, dynamic>? result;
     String? err;
+    Map<String, dynamic>? masterResult;
+    String? masterErr;
 
     await showStudioSheet<void>(
       context,
@@ -2658,6 +2722,52 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           shrinkWrap: true,
           children: [
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: StudioColors.panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: StudioColors.line)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Icon(Icons.auto_awesome_rounded, size: 16, color: StudioColors.violet),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text('自动母带', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: StudioColors.ink))),
+                ]),
+                const SizedBox(height: 4),
+                Text('测量 → 增益/真峰值限幅/TPDF 抖动 → 收敛到目标响度；输出成品 + 原声 A/B 参考', style: TextStyle(fontSize: 10.5, color: StudioColors.muted, height: 1.4)),
+                const SizedBox(height: 8),
+                StudioButton(
+                  label: '一键自动母带（-14 LUFS / -1 dBTP）',
+                  icon: Icons.auto_fix_high_rounded,
+                  onTap: exporting
+                      ? null
+                      : () async {
+                          setSheet(() {
+                            exporting = true;
+                            masterErr = null;
+                            masterResult = null;
+                          });
+                          final res = await _bridge.autoMaster(_pid);
+                          if (!mounted) return;
+                          setSheet(() {
+                            exporting = false;
+                            if (res['ok'] == true) {
+                              masterResult = res;
+                            } else {
+                              masterErr = res['error']?.toString() ?? '自动母带失败';
+                            }
+                          });
+                        },
+                ),
+                if (masterResult != null) ...[
+                  const SizedBox(height: 8),
+                  _masterSummary(masterResult!),
+                ],
+                if (masterErr != null) ...[
+                  const SizedBox(height: 8),
+                  Text(masterErr!, style: TextStyle(fontSize: 10.5, color: StudioColors.coral)),
+                ],
+              ]),
+            ),
             Text('容器 / 格式', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: StudioColors.soft)),
             const SizedBox(height: 6),
             Wrap(spacing: 6, runSpacing: 6, children: [

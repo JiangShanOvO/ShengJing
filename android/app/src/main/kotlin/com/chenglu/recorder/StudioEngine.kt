@@ -3351,6 +3351,166 @@ private class PitchEv {
     }
 
     // -----------------------------------------------------------------------
+    // 自动母带 / 自动混音（纯规则 + 现有 DSP，可撤销可 A/B）
+    // -----------------------------------------------------------------------
+
+    /** 轨道角色归类：优先按轨道名，无标签时用 crest factor 粗判（瞬态密集→鼓、持续→氛围）。 */
+    private fun guessRole(name: String, crestDb: Double): String {
+        val n = name.lowercase(Locale.US)
+        return when {
+            n.contains("vocal") || n.contains("voice") || n.contains("唱") || n.contains("人声") || n.contains("主唱") -> "vocal"
+            n.contains("drum") || n.contains("鼓") || n.contains("perc") || n.contains("打击") || n.contains("beat") || n.contains("kick") || n.contains("snare") || n.contains("hat") -> "drum"
+            n.contains("bass") || n.contains("贝斯") || n.contains("低音") || n.contains("贝司") -> "bass"
+            n.contains("guitar") || n.contains("吉他") -> "guitar"
+            n.contains("piano") || n.contains("钢琴") || n.contains("keys") || n.contains("键盘") || n.contains("synth") || n.contains("合成") -> "keys"
+            n.contains("pad") || n.contains("氛围") || n.contains("string") || n.contains("弦") || n.contains("ambient") || n.contains("choir") || n.contains("合唱") -> "pad"
+            else -> if (crestDb > 15.0) "drum" else if (crestDb < 8.0) "pad" else "other"
+        }
+    }
+
+    /** 自动母带：测量 → 增益/真峰值限幅/抖动 → 收敛到目标响度与峰值，输出成品 WAV + A/B 参考。 */
+    fun autoMaster(ctx: Context, args: Map<String, Any?>): Map<String, Any?> {
+        stopPreview()
+        val p = projectOf(args["id"]?.toString() ?: "")
+        val targetLufs = (args["targetLufs"] as? Number)?.toDouble() ?: -14.0
+        val targetPeak = (args["targetPeak"] as? Number)?.toDouble() ?: -1.0
+        val character = args["character"]?.toString() ?: "balanced"
+        val rate = p.rate
+        val total = totalDurationSec(p)
+        if (total <= 0.05) throw IllegalStateException("工程太短，无法母带")
+        val ch = 2
+
+        // 1) 渲染混音（多轨混音 / 单轨处理）
+        val raw: ShortArray = if (p.kind == "multi") {
+            renderMixAtRate(p, 0.0, total, ch)
+        } else {
+            val tr = p.tracks.firstOrNull() ?: throw IllegalStateException("工程为空")
+            renderTrackTimeline(p, tr, 0.0, total, ch)
+        }
+
+        // 2) 测量原始响度
+        val before = StudioDsp.loudnessReport(raw, ch, rate)
+        val beforeLufs = (before["integratedLufs"] as? Number)?.toDouble() ?: -70.0
+
+        // 3) 构造母带链：可选目标曲线（warm/open）→ 增益 → 真峰值限幅 → TPDF 抖动
+        fun buildChain(gainDb: Double): Map<String, Any?> {
+            val c = defaultChain()
+            c["gainDb"] = gainDb.coerceIn(-24.0, 24.0)
+            c["limiter"] = linkedMapOf<String, Any?>(
+                "enabled" to true,
+                "ceilingDb" to targetPeak.coerceIn(-12.0, 0.0),
+                "releaseMs" to 100.0,
+                "lookaheadMs" to 4.0,
+                "truePeak" to true,
+                "inputGainDb" to 0.0,
+            )
+            c["dither"] = true
+            val bands = ArrayList<Map<String, Any?>>()
+            when (character) {
+                "warm" -> {
+                    bands.add(linkedMapOf("enabled" to true, "type" to "lowshelf", "freq" to 120.0, "gainDb" to 1.5, "q" to 0.7, "slope" to 12.0, "channel" to "stereo"))
+                    bands.add(linkedMapOf("enabled" to true, "type" to "highshelf", "freq" to 9000.0, "gainDb" to -0.5, "q" to 0.7, "slope" to 12.0, "channel" to "stereo"))
+                }
+                "open" -> {
+                    bands.add(linkedMapOf("enabled" to true, "type" to "highshelf", "freq" to 8000.0, "gainDb" to 1.2, "q" to 0.7, "slope" to 12.0, "channel" to "stereo"))
+                    bands.add(linkedMapOf("enabled" to true, "type" to "lowshelf", "freq" to 100.0, "gainDb" to -0.8, "q" to 0.7, "slope" to 12.0, "channel" to "stereo"))
+                }
+                else -> { /* balanced：不动音色，只做响度与峰值 */ }
+            }
+            if (bands.isNotEmpty()) c["eq"] = linkedMapOf("enabled" to true, "bands" to bands, "outputGainDb" to 0.0)
+            return c
+        }
+
+        // 4) 迭代：增益 → 限幅 → 重测 → 补增益（每次用 raw 重新处理，最多 3 轮收敛）
+        var gain = targetLufs - beforeLufs
+        var processed = raw
+        var afterReport: Map<String, Any?> = before
+        for (round in 0 until 3) {
+            processed = StudioDsp.applyChain(raw, ch, rate, buildChain(gain))
+            afterReport = StudioDsp.loudnessReport(processed, ch, rate)
+            val afterLufs = (afterReport["integratedLufs"] as? Number)?.toDouble() ?: -70.0
+            val diff = targetLufs - afterLufs
+            if (kotlin.math.abs(diff) <= 0.5) break
+            gain = (gain + diff).coerceIn(-24.0, 24.0)
+        }
+
+        // 5) 写母带成品（16bit，已抖动）+ A/B 参考（原始混音）
+        val stamp = stamp()
+        val folder = AudioLab.uniqueFolder("母带", "${sanitizeName(p.name, "工程")}-母带-$stamp")
+        val relDir = "声镜/母带/$folder"
+        val tmpDir = File(ctx.cacheDir, "studio_master").apply { mkdirs() }
+        val outFiles = ArrayList<Map<String, Any?>>()
+        try {
+            val tmpM = File(tmpDir, "m_${UUID.randomUUID()}.wav")
+            try {
+                encodeToFile(tmpM, processed, ch, rate, "wav", 16, 192)
+                val cleanM = AudioLab.sanitize("${p.name}_母带_16bit.wav", "母带.wav", 96)
+                val savedM = AudioLab.saveToDownloads(ctx, relDir, cleanM, "audio/wav", tmpM)
+                outFiles.add(mapOf("kind" to "master", "name" to cleanM, "path" to savedM.first, "bytes" to tmpM.length()))
+            } finally { try { tmpM.delete() } catch (_: Throwable) { } }
+            val tmpA = File(tmpDir, "a_${UUID.randomUUID()}.wav")
+            try {
+                encodeToFile(tmpA, raw, ch, rate, "wav", 16, 192)
+                val cleanA = AudioLab.sanitize("${p.name}_原声参考.wav", "参考.wav", 96)
+                val savedA = AudioLab.saveToDownloads(ctx, relDir, cleanA, "audio/wav", tmpA)
+                outFiles.add(mapOf("kind" to "reference", "name" to cleanA, "path" to savedA.first, "bytes" to tmpA.length()))
+            } finally { try { tmpA.delete() } catch (_: Throwable) { } }
+        } catch (t: Throwable) {
+            throw IllegalStateException("母带导出失败：${t.message ?: "未知错误"}")
+        }
+        return mapOf(
+            "ok" to true,
+            "folder" to "Download/$relDir",
+            "files" to outFiles,
+            "before" to before,
+            "after" to afterReport,
+            "gainDb" to gain,
+            "targetLufs" to targetLufs,
+            "targetPeak" to targetPeak,
+            "character" to character,
+        )
+    }
+
+    /** 自动混音：逐轨分析 → 角色归类 → 增益平衡 / 声像建议（结果可撤销、可手动改）。 */
+    fun autoMix(ctx: Context, args: Map<String, Any?>): Map<String, Any?> {
+        val p = projectOf(args["id"]?.toString() ?: "")
+        if (p.kind != "multi") throw IllegalStateException("自动混音只适用于多轨工程")
+        val rate = p.rate
+        val total = totalDurationSec(p)
+        if (total <= 0.05) throw IllegalStateException("工程太短，无法自动混音")
+
+        data class Stat(val id: String, val name: String, val rmsDb: Double, val crestDb: Double, val role: String)
+
+        val stats = ArrayList<Stat>()
+        for (t in p.tracks) {
+            if (t.mute) continue
+            val pcm = renderTrackTimeline(p, t, 0.0, total, 1)
+            val report = StudioDsp.loudnessReport(pcm, 1, rate)
+            val rms = (report["rmsDb"] as? Number)?.toDouble() ?: -120.0
+            val crest = (report["crestDb"] as? Number)?.toDouble() ?: 0.0
+            stats.add(Stat(t.id, t.name, rms, crest, guessRole(t.name, crest)))
+        }
+        if (stats.isEmpty()) throw IllegalStateException("没有可混音的音轨")
+
+        // 以人声（或响度最高轨）为 0 dB 参考
+        val ref = stats.firstOrNull { it.role == "vocal" } ?: stats.maxByOrNull { it.rmsDb }!!
+        val roleTarget = mapOf("vocal" to 0.0, "drum" to -3.0, "bass" to -4.0, "guitar" to -6.0, "keys" to -6.0, "pad" to -8.0, "other" to -6.0)
+        val guitarCount = stats.count { it.role == "guitar" }
+        val rows = stats.map { s ->
+            val target = roleTarget[s.role] ?: -6.0
+            val gainDb = (target - (s.rmsDb - ref.rmsDb)).coerceIn(-12.0, 6.0)
+            val pan = when (s.role) {
+                "drum", "bass", "vocal" -> 0.0
+                "guitar" -> if (guitarCount > 1) 0.5 else 0.0
+                "keys" -> -0.3
+                else -> 0.0
+            }
+            linkedMapOf<String, Any?>("id" to s.id, "name" to s.name, "role" to s.role, "gainDb" to gainDb, "pan" to pan)
+        }
+        return mapOf("ok" to true, "tracks" to rows, "refRole" to ref.role)
+    }
+
+    // -----------------------------------------------------------------------
     // 预设（普通模式内置 + 自定义保存）
     // -----------------------------------------------------------------------
     private fun presetsFile(ctx: Context): File = File(ctx.filesDir, "studio_presets.json")
@@ -3868,6 +4028,8 @@ private class PitchEv {
         "studioSpectrogram" -> spectrogram(ctx, args)
         "studioWaveform" -> waveform(ctx, args)
         "studioLoudness" -> loudness(ctx, args)
+        "studioAutoMaster" -> autoMaster(ctx, args)
+        "studioAutoMix" -> autoMix(ctx, args)
         "studioExport" -> export(ctx, args)
         "studioGetPresets" -> getPresets(ctx)
         "studioSavePreset" -> savePreset(ctx, args)
