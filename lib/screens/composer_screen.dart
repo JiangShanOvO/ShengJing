@@ -20,6 +20,8 @@ import '../widgets/project_library_kit.dart';
 import '../widgets/studio_kit.dart';
 import '../workbench_cache.dart';
 
+part 'composer_controller.dart';
+
 /// 编曲入口：与「音频处理」一致，先选择/新建工程文件，再进入编曲工作台。
 class ComposerScreen extends StatefulWidget {
   const ComposerScreen({super.key});
@@ -491,52 +493,57 @@ class ComposerWorkbenchScreen extends StatefulWidget {
 class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
   final ComposerBridge _cb = ComposerBridge();
   final RecorderBridge _rec = RecorderBridge();
-  String _root = '';
-  Map<String, dynamic> _project = defaultComposerProject();
-  int _selectedTrack = 0;
-  double _noteLen = 1.0;
-  int _octaveBase = 48;
-  /// 当前在钢琴卷帘里选中的主音符（指向工程里的同一个 Map）。
-  Map? _selNote;
-  /// 多选/框选中的全部音符（始终包含 _selNote）。
-  final List<Map> _selNotes = <Map>[];
-  /// 钢琴卷帘水平缩放：每拍像素宽度（滑块 20–200，默认 52）。
-  double _beatWidth = 52.0;
-  /// 卷帘工具：tap=点选/添加，marquee=框选，move=拖动移动。
-  String _rollTool = 'tap';
-  /// 框选矩形（卷帘内容坐标）。
-  Rect? _marqueeRect;
-  Offset? _panStart;
-  List<_MoveSnap>? _moveSnapshot;
-  /// 卷帘内部剪贴板（复制/粘贴音符）。
-  List<Map<String, dynamic>> _clipNotes = <Map<String, dynamic>>[];
-  double _clipSpan = 0;
-  double _resizeBaseDur = 0.5;
-  double _resizeAccum = 0;
-  bool _loaded = false;
-  String _saveState = '已自动保存';
   Timer? _saveTimer;
-  bool _busy = false;
-  String _busyText = '';
-  bool _previewing = false;
   Timer? _previewTimer;
-  String? _error;
-  /// 编曲撤销/重做历史栈（工程快照，上限 50 步）。
-  final List<Map<String, dynamic>> _undoStack = <Map<String, dynamic>>[];
-  final List<Map<String, dynamic>> _redoStack = <Map<String, dynamic>>[];
   final TextEditingController _nameCtrl = TextEditingController();
+  final ComposerEditorController _c = ComposerEditorController();
 
-  List<Map<String, dynamic>> get _tracks {
-    final raw = _project['tracks'];
-    if (raw is List) return raw.whereType<Map<String, dynamic>>().toList();
-    return const [];
-  }
+  // ---- 状态已下沉到 _c，以下 getter/setter 代理保持原字段名不变 ----
+  String get _root => _c.root;
+  set _root(String v) => _c.root = v;
+  Map<String, dynamic> get _project => _c.project;
+  set _project(Map<String, dynamic> v) => _c.project = v;
+  int get _selectedTrack => _c.selectedTrack;
+  set _selectedTrack(int v) => _c.selectedTrack = v;
+  double get _noteLen => _c.noteLen;
+  set _noteLen(double v) => _c.noteLen = v;
+  int get _octaveBase => _c.octaveBase;
+  set _octaveBase(int v) => _c.octaveBase = v;
+  Map? get _selNote => _c.selNote;
+  set _selNote(Map? v) => _c.selNote = v;
+  List<Map> get _selNotes => _c.selNotes;
+  double get _beatWidth => _c.beatWidth;
+  set _beatWidth(double v) => _c.beatWidth = v;
+  String get _rollTool => _c.rollTool;
+  set _rollTool(String v) => _c.rollTool = v;
+  Rect? get _marqueeRect => _c.marqueeRect;
+  set _marqueeRect(Rect? v) => _c.marqueeRect = v;
+  Offset? get _panStart => _c.panStart;
+  set _panStart(Offset? v) => _c.panStart = v;
+  List<MoveSnap>? get _moveSnapshot => _c.moveSnapshot;
+  set _moveSnapshot(List<MoveSnap>? v) => _c.moveSnapshot = v;
+  List<Map<String, dynamic>> get _clipNotes => _c.clipNotes;
+  set _clipNotes(List<Map<String, dynamic>> v) => _c.clipNotes = v;
+  double get _clipSpan => _c.clipSpan;
+  set _clipSpan(double v) => _c.clipSpan = v;
+  double get _resizeBaseDur => _c.resizeBaseDur;
+  set _resizeBaseDur(double v) => _c.resizeBaseDur = v;
+  double get _resizeAccum => _c.resizeAccum;
+  set _resizeAccum(double v) => _c.resizeAccum = v;
+  bool get _loaded => _c.loaded;
+  String get _saveState => _c.saveState;
+  bool get _busy => _c.busy;
+  set _busy(bool v) => _c.busy = v;
+  String get _busyText => _c.busyText;
+  set _busyText(String v) => _c.busyText = v;
+  bool get _previewing => _c.previewing;
+  set _previewing(bool v) => _c.previewing = v;
+  String? get _error => _c.error;
+  set _error(String? v) => _c.error = v;
 
-  Map<String, dynamic>? get _selTrack {
-    final t = _tracks;
-    if (t.isEmpty) return null;
-    return t[_selectedTrack.clamp(0, t.length - 1)];
-  }
+  List<Map<String, dynamic>> get _tracks => _c.tracks;
+
+  Map<String, dynamic>? get _selTrack => _c.selTrack;
 
   File get _projectFile => File('$_root/project.json');
 
@@ -553,6 +560,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
     _cb.stopFile();
     _nameCtrl.dispose();
     if (_loaded && _root.isNotEmpty) _writeProjectNow();
+    _c.dispose();
     super.dispose();
   }
 
@@ -577,60 +585,24 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
     _nameCtrl.text = _project['name']?.toString() ?? '未命名编曲';
     _beatWidth = (((_project['beatWidth'] as num?)?.toDouble() ?? 52.0)).clamp(20.0, 200.0);
     _clearSelection();
-    setState(() => _loaded = true);
+    _c.refresh(() => _c.loaded = true);
   }
 
-  void _clearSelection() {
-    _selNote = null;
-    _selNotes.clear();
-  }
+  void _clearSelection() => _c.clearSelection();
 
-  void _selectOnly(Map? note) {
-    _selNotes.clear();
-    if (note != null) _selNotes.add(note);
-    _selNote = note;
-  }
+  void _selectOnly(Map? note) => _c.selectOnly(note);
 
   /// 当前吸附步长：大音符保持半拍栅格，1/4、1/8、1/16 拍音符自动细化到对应精度。
-  double _snapBeat() => math.min(0.5, math.max(0.0625, _noteLen));
+  double _snapBeat() => _c.snapBeat();
 
   /// 选中音符 ± 按钮的步长：小音符用自身时值，大音符用半拍。
-  double _durStep() => math.min(0.5, math.max(0.0625, _noteLen));
+  double _durStep() => _c.durStep();
 
   /// 找到与该音高区间冲突的音符（用于选中提示/定位）。
-  Map? _overlapNote(List list, int pitch, double start, double dur, {Map? except}) {
-    const eps = 1e-6;
-    for (final e in list) {
-      if (e is! Map || identical(e, except)) continue;
-      if (((e['pitch'] as num?)?.toInt() ?? -1) != pitch) continue;
-      final s = (e['start'] as num?)?.toDouble() ?? 0;
-      final d = (e['dur'] as num?)?.toDouble() ?? 0.5;
-      if (start < s + d - eps && start + dur > s + eps) return e;
-    }
-    return null;
-  }
+  Map? _overlapNote(List list, int pitch, double start, double dur, {Map? except}) =>
+      _c.overlapNote(list, pitch, start, dur, except: except);
 
-  /// 选中音符可用的最大时长：不能压到同一音高的下一个音符，也不能超过工程末尾。
-  double _maxDurFor(List list, Map note, int steps) {
-    final pitch = (note['pitch'] as num?)?.toInt() ?? 60;
-    final start = (note['start'] as num?)?.toDouble() ?? 0;
-    var limit = steps * 0.5 - start;
-    for (final e in list) {
-      if (e is! Map || identical(e, note)) continue;
-      if (((e['pitch'] as num?)?.toInt() ?? -1) != pitch) continue;
-      final s = (e['start'] as num?)?.toDouble() ?? 0;
-      if (s > start + 1e-6) limit = math.min(limit, s - start);
-    }
-    return math.max(0.0625, limit);
-  }
-
-  double _clampDurFor(List list, Map note, double want, int steps) {
-    final maxDur = _maxDurFor(list, note, steps);
-    const q = 0.0625;
-    final maxUnits = math.max(1, (maxDur / q + 1e-6).floor());
-    final units = (want / q).round().clamp(1, maxUnits);
-    return units * q;
-  }
+  double _clampDurFor(List list, Map note, double want, int steps) => _c.clampDurFor(list, note, want, steps);
 
   void _changeSelectedDur(double delta) {
     final sel = _selTrack;
@@ -653,7 +625,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
       }
     }
     if (!changed) {
-      setState(() => _error = blocked);
+      _c.refresh(() => _error = blocked);
       return;
     }
     _mutate(() {
@@ -718,7 +690,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
         },
     ];
     _clipSpan = math.max(0.0625, maxEnd - minStart);
-    setState(() => _error = null);
+    _c.refresh(() => _error = null);
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('已复制 ${_clipNotes.length} 个音符，点「粘贴」插入')));
   }
 
@@ -771,7 +743,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
       });
       return;
     }
-    setState(() => _error = '粘贴位置不足：请缩短音符或扩大工程长度');
+    _c.refresh(() => _error = '粘贴位置不足：请缩短音符或扩大工程长度');
   }
 
   void _syncOctave(Map<String, dynamic> track) {
@@ -781,11 +753,11 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
 
   void _scheduleSave() {
     _saveTimer?.cancel();
-    setState(() => _saveState = '正在保存…');
+    _c.refresh(() => _c.saveState = '正在保存…');
     _saveTimer = Timer(const Duration(milliseconds: 450), () async {
       await _writeProjectNow();
       if (!mounted) return;
-      setState(() => _saveState = '已自动保存 ${TimeOfDay.now().format(context)}');
+      _c.refresh(() => _c.saveState = '已自动保存 ${TimeOfDay.now().format(context)}');
     });
   }
 
@@ -799,30 +771,23 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
   }
 
   void _mutate(VoidCallback fn) {
-    _undoStack.add(_deepCopyProject());
-    if (_undoStack.length > 50) _undoStack.removeAt(0);
-    _redoStack.clear();
-    setState(fn);
+    _c.mutate(fn);
     _scheduleSave();
   }
 
-  Map<String, dynamic> _deepCopyProject() => jsonDecode(jsonEncode(_project)) as Map<String, dynamic>;
+  bool get _canUndo => _c.canUndo;
 
-  bool get _canUndo => _undoStack.isNotEmpty && !_busy;
-
-  bool get _canRedo => _redoStack.isNotEmpty && !_busy;
+  bool get _canRedo => _c.canRedo;
 
   void _undo() {
-    if (!_canUndo) return;
-    _redoStack.add(_deepCopyProject());
-    setState(() => _project = _undoStack.removeLast());
+    if (!_c.canUndo) return;
+    _c.undo();
     _scheduleSave();
   }
 
   void _redo() {
-    if (!_canRedo) return;
-    _undoStack.add(_deepCopyProject());
-    setState(() => _project = _redoStack.removeLast());
+    if (!_c.canRedo) return;
+    _c.redo();
     _scheduleSave();
   }
 
@@ -849,7 +814,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
   void _deleteTrack() {
     final tracks = _tracks;
     if (tracks.length <= 1) {
-      setState(() => _error = '至少保留一条音轨；可清空该轨音符代替删除。');
+      _c.refresh(() => _error = '至少保留一条音轨；可清空该轨音符代替删除。');
       return;
     }
     _mutate(() {
@@ -866,10 +831,10 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
     if (_previewing) {
       await _cb.stopFile();
       _previewTimer?.cancel();
-      if (mounted) setState(() => _previewing = false);
+      if (mounted) _c.refresh(() => _previewing = false);
       return;
     }
-    setState(() {
+    _c.refresh(() {
       _busy = true;
       _busyText = '正在合成预览…';
       _error = null;
@@ -881,13 +846,13 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
       final res = await _cb.playFile(path);
       if (!mounted) return;
       if (res['ok'] != true) {
-        setState(() {
+        _c.refresh(() {
           _busy = false;
           _error = res['error']?.toString() ?? '预览播放失败';
         });
         return;
       }
-      setState(() {
+      _c.refresh(() {
         _busy = false;
         _previewing = true;
       });
@@ -897,14 +862,14 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
         if (!mounted) return;
         if (st['playing'] != true) {
           _previewTimer?.cancel();
-          if (_previewing) setState(() => _previewing = false);
+          if (_previewing) _c.refresh(() => _previewing = false);
         } else if (_previewing) {
-          setState(() {});
+          _c.refresh(() {});
         }
       });
     } catch (e) {
       if (mounted) {
-        setState(() {
+        _c.refresh(() {
           _busy = false;
           _error = friendlyError(e, fallback: '预览合成失败');
         });
@@ -988,7 +953,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
       }),
     );
     if (confirmed != true || !mounted) return;
-    setState(() {
+    _c.refresh(() {
       _busy = true;
       _busyText = '正在渲染并导出…';
       _error = null;
@@ -1012,9 +977,9 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
       });
       try { await File(wavPath).delete(); } catch (_) {}
       if (!mounted) return;
-      setState(() => _busy = false);
+      _c.refresh(() => _busy = false);
       if (res['ok'] != true) {
-        setState(() => _error = res['error']?.toString() ?? '导出失败');
+        _c.refresh(() => _error = res['error']?.toString() ?? '导出失败');
         return;
       }
       final outputs = res['files'];
@@ -1030,7 +995,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
       );
     } catch (e) {
       if (mounted) {
-        setState(() {
+        _c.refresh(() {
           _busy = false;
           _error = friendlyError(e, fallback: '导出失败');
         });
@@ -1058,7 +1023,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
   /// 导出为标准 MIDI 文件（SMF Format 1）并写入「下载/声镜/编曲」。
   Future<void> _exportMidi() async {
     if (_busy) return;
-    setState(() {
+    _c.refresh(() {
       _busy = true;
       _busyText = '正在导出 MIDI…';
       _error = null;
@@ -1080,15 +1045,15 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
         await f.delete();
       } catch (_) {}
       if (!mounted) return;
-      setState(() => _busy = false);
+      _c.refresh(() => _busy = false);
       if (saved == null) {
-        setState(() => _error = 'MIDI 导出失败：无法写入下载目录');
+        _c.refresh(() => _error = 'MIDI 导出失败：无法写入下载目录');
         return;
       }
       await _showInfo('MIDI 已导出', '标准 MIDI（SMF Format 1）已保存到：\n$saved\n\n可直接导入电脑 DAW 或其他编曲软件继续编辑。');
     } catch (e) {
       if (mounted) {
-        setState(() {
+        _c.refresh(() {
           _busy = false;
           _error = friendlyError(e, fallback: 'MIDI 导出失败');
         });
@@ -1103,7 +1068,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
       final res = await _rec.openDocumentPicker(kind: 'midi', multiple: false);
       if (res['cancelled'] == true) return;
       if (res['ok'] != true) {
-        if (mounted) setState(() => _error = res['error']?.toString() ?? '无法打开文件选择器');
+        if (mounted) _c.refresh(() => _error = res['error']?.toString() ?? '无法打开文件选择器');
         return;
       }
       final raw = res['files'];
@@ -1113,7 +1078,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
       final fname = entry['name']?.toString() ?? '导入.mid';
       final baseName = fname.replaceAll(RegExp(r'\.(mid|midi)$', caseSensitive: false), '').trim();
       if (!mounted) return;
-      setState(() {
+      _c.refresh(() {
         _busy = true;
         _busyText = '正在解析 MIDI…';
         _error = null;
@@ -1137,7 +1102,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
       if (imported.isEmpty || noteCount == 0) throw Exception('MIDI 中没有可用的音符');
       final bpm = ((parsed['bpm'] as num?)?.toDouble() ?? 100.0).clamp(20.0, 300.0);
       if (!mounted) return;
-      setState(() => _busy = false);
+      _c.refresh(() => _busy = false);
 
       final title = baseName.isEmpty ? '导入的 MIDI' : baseName;
       final choice = await showModalBottomSheet<String>(
@@ -1229,7 +1194,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() {
+        _c.refresh(() {
           _busy = false;
           _error = friendlyError(e, fallback: 'MIDI 导入失败');
         });
@@ -1294,7 +1259,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
       changed = quantizeComposerTrack(t, grid: grid);
       _clearSelection();
     });
-    setState(() => _error = changed == 0 ? '这条音轨已经对齐网格，无需量化' : null);
+    _c.refresh(() => _error = changed == 0 ? '这条音轨已经对齐网格，无需量化' : null);
   }
 
   /// 对当前音轨做人性化：时间微扰（±20ms 量级）+ 力度微扰，让机械演奏更自然。
@@ -1345,7 +1310,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
     _mutate(() {
       changed = humanizeComposerTrack(t, timingBeats: timing, velRange: vel, seed: seed);
     });
-    setState(() => _error = changed == 0 ? '这条音轨没有可人性化的音符' : null);
+    _c.refresh(() => _error = changed == 0 ? '这条音轨没有可人性化的音符' : null);
   }
 
   void _seedDemo() {
@@ -1392,43 +1357,48 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_loaded) {
-      return Center(child: CircularProgressIndicator(color: AppColors.blue700));
-    }
-    return LayoutBuilder(builder: (context, constraints) {
-      // 以真实可用宽高判定「宽屏横版」：避免窄窗口/测试视图误用两栏而挤压左栏；
-      // 横屏时左侧控制区固定占据约 38%（上限 360），右侧钢琴卷帘自适应铺满剩余高度。
-      final landscape = constraints.maxWidth >= 640 && constraints.maxWidth > constraints.maxHeight;
-      final left = Column(children: [
-        _transportCard(),
-        const SizedBox(height: 10),
-        _tracksCard(),
-      ]);
-      final roll = _pianoRollCard(fill: landscape);
-      if (landscape) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(10, 2, 10, 8),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SizedBox(
-              width: math.min(360.0, constraints.maxWidth * 0.38),
-              child: SingleChildScrollView(primary: false, child: left),
-            ),
-            const SizedBox(width: 10),
-            Expanded(child: roll),
-          ]),
-        );
-      }
-      return ListView(
-        // 框选/移动工具激活时锁住页面纵向滚动，避免外层 ListView 抢走卷帘上的拖动手势
-        physics: _rollTool != 'tap' ? const NeverScrollableScrollPhysics() : null,
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 28),
-        children: [
-          left,
-          const SizedBox(height: 10),
-          roll,
-        ],
-      );
-    });
+    return ListenableBuilder(
+      listenable: _c,
+      builder: (context, _) {
+        if (!_loaded) {
+          return Center(child: CircularProgressIndicator(color: AppColors.blue700));
+        }
+        return LayoutBuilder(builder: (context, constraints) {
+          // 以真实可用宽高判定「宽屏横版」：避免窄窗口/测试视图误用两栏而挤压左栏；
+          // 横屏时左侧控制区固定占据约 38%（上限 360），右侧钢琴卷帘自适应铺满剩余高度。
+          final landscape = constraints.maxWidth >= 640 && constraints.maxWidth > constraints.maxHeight;
+          final left = Column(children: [
+            _transportCard(),
+            const SizedBox(height: 10),
+            _tracksCard(),
+          ]);
+          final roll = _pianoRollCard(fill: landscape);
+          if (landscape) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(10, 2, 10, 8),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                SizedBox(
+                  width: math.min(360.0, constraints.maxWidth * 0.38),
+                  child: SingleChildScrollView(primary: false, child: left),
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: roll),
+              ]),
+            );
+          }
+          return ListView(
+            // 框选/移动工具激活时锁住页面纵向滚动，避免外层 ListView 抢走卷帘上的拖动手势
+            physics: _rollTool != 'tap' ? const NeverScrollableScrollPhysics() : null,
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 28),
+            children: [
+              left,
+              const SizedBox(height: 10),
+              roll,
+            ],
+          );
+        });
+      },
+    );
   }
 
   Widget _sheetLabel(String s) => Padding(
@@ -1660,7 +1630,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: GestureDetector(
-        onTap: () => setState(() {
+        onTap: () => _c.refresh(() {
           _selectedTrack = i;
           _clearSelection();
           _syncOctave(t);
@@ -1807,7 +1777,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
     void onTapGrid(Offset pos) {
       if (_rollTool == 'marquee') {
         if (_selNotes.isNotEmpty) {
-          setState(() {
+          _c.refresh(() {
             _clearSelection();
             _error = null;
           });
@@ -1816,7 +1786,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
       }
       if (_rollTool == 'move') {
         final hit = hitNote(pos);
-        setState(() {
+        _c.refresh(() {
           _selectOnly(hit);
           _error = null;
         });
@@ -1826,7 +1796,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
       // 1) 先判断是否点中了已有音符 → 选中（不删除）
       final hit = hitNote(pos);
       if (hit != null) {
-        setState(() {
+        _c.refresh(() {
           _selectOnly(hit);
           _error = null;
         });
@@ -1843,7 +1813,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
       dur = math.max(0.0625, (dur * 16).round() / 16.0);
       final conflict = _overlapNote(list, pitch, startBeat, dur);
       if (conflict != null) {
-        setState(() {
+        _c.refresh(() {
           _selectOnly(conflict);
           _error = '同一音高在该位置已有音符，不能重复/重叠放置（已选中该音符）';
         });
@@ -1860,7 +1830,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
     void onPanStart(Offset pos) {
       if (_rollTool == 'marquee') {
         _panStart = pos;
-        setState(() => _marqueeRect = Rect.fromPoints(pos, pos));
+        _c.refresh(() => _marqueeRect = Rect.fromPoints(pos, pos));
         return;
       }
       if (_rollTool != 'move') return;
@@ -1868,7 +1838,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
       final hit = hitNote(pos);
       if (hit == null) return;
       if (!_selNotes.any((e) => identical(e, hit))) {
-        setState(() {
+        _c.refresh(() {
           _selectOnly(hit);
           _error = null;
         });
@@ -1878,13 +1848,13 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
       _panStart = pos;
       _moveSnapshot = [
         for (final e in targets)
-          _MoveSnap(e, (e['start'] as num?)?.toDouble() ?? 0, (e['pitch'] as num?)?.toInt() ?? 60),
+          MoveSnap(e, (e['start'] as num?)?.toDouble() ?? 0, (e['pitch'] as num?)?.toInt() ?? 60),
       ];
     }
 
     void onPanUpdate(Offset pos) {
       if (_rollTool == 'marquee' && _panStart != null) {
-        setState(() => _marqueeRect = Rect.fromPoints(_panStart!, pos));
+        _c.refresh(() => _marqueeRect = Rect.fromPoints(_panStart!, pos));
         return;
       }
       if (_rollTool != 'move' || _panStart == null || _moveSnapshot == null) return;
@@ -1960,7 +1930,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
           _error = null;
         });
       } else if (why != null && _error != why) {
-        setState(() => _error = why);
+        _c.refresh(() => _error = why);
       }
     }
 
@@ -1974,7 +1944,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
             if (er != null && er.overlaps(r)) hits.add(e);
           }
         }
-        setState(() {
+        _c.refresh(() {
           _selNotes
             ..clear()
             ..addAll(hits);
@@ -1984,7 +1954,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
       }
       _panStart = null;
       _moveSnapshot = null;
-      if (_marqueeRect != null) setState(() => _marqueeRect = null);
+      if (_marqueeRect != null) _c.refresh(() => _marqueeRect = null);
     }
 
     final selRect = selected == null ? null : noteRect(selected);
@@ -2115,7 +2085,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
       final active = _rollTool == id;
       return GestureDetector(
         key: ValueKey('composer_tool_$id'),
-        onTap: () => setState(() {
+        onTap: () => _c.refresh(() {
           _rollTool = id;
           _marqueeRect = null;
           _panStart = null;
@@ -2170,12 +2140,12 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
             const SizedBox(width: 6),
             Expanded(child: Text('钢琴卷帘 · ${sel['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: AppColors.ink))),
             if (!info.drum) ...[
-              _mini(Icons.remove_rounded, () => setState(() => _octaveBase = (_octaveBase - 12).clamp(12, 84))),
+              _mini(Icons.remove_rounded, () => _c.refresh(() => _octaveBase = (_octaveBase - 12).clamp(12, 84))),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: Text('${noteNameOfMidi(_octaveBase)}+2', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: AppColors.inkSoft)),
               ),
-              _mini(Icons.add_rounded, () => setState(() => _octaveBase = (_octaveBase + 12).clamp(12, 84))),
+              _mini(Icons.add_rounded, () => _c.refresh(() => _octaveBase = (_octaveBase + 12).clamp(12, 84))),
             ],
           ]),
           const SizedBox(height: 4),
@@ -2226,7 +2196,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
                 ])
                   GestureDetector(
                     key: ValueKey('composer_len_${e[0]}'),
-                    onTap: () => setState(() => _noteLen = e[2] as double),
+                    onTap: () => _c.refresh(() => _noteLen = e[2] as double),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
                       decoration: BoxDecoration(
@@ -2552,11 +2522,11 @@ class _RollPainter extends CustomPainter {
   bool shouldRepaint(covariant _RollPainter old) => true;
 }
 
-class _MoveSnap {
+class MoveSnap {
   final Map note;
   final double start;
   final int pitch;
-  const _MoveSnap(this.note, this.start, this.pitch);
+  const MoveSnap(this.note, this.start, this.pitch);
 }
 
 /// 钢琴卷帘左侧固定音名标尺：每个横线行标注 C3 / C#3 / D3 …（鼓组显示鼓件名）。
