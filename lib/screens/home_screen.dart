@@ -571,14 +571,31 @@ class _MiniStat extends StatelessWidget {
   }
 }
 
-class _AboutEntryCard extends StatelessWidget {
+class _AboutEntryCard extends StatefulWidget {
   final VoidCallback onTap;
   const _AboutEntryCard({required this.onTap});
 
   @override
+  State<_AboutEntryCard> createState() => _AboutEntryCardState();
+}
+
+class _AboutEntryCardState extends State<_AboutEntryCard> {
+  bool _pressed = false;
+
+  void _onHighlight(bool v) {
+    if (_pressed == v) return;
+    setState(() => _pressed = v);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final dark = AppThemeController.instance.isDark;
-    return Container(
+    final onTap = widget.onTap;
+    return AnimatedScale(
+      scale: _pressed ? 0.965 : 1.0,
+      duration: Duration(milliseconds: _pressed ? 90 : 320),
+      curve: _pressed ? Curves.easeOutCubic : Curves.easeOutBack,
+      child: Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
         gradient: LinearGradient(
@@ -597,6 +614,7 @@ class _AboutEntryCard extends StatelessWidget {
         child: InkWell(
           key: const ValueKey('home_关于'),
           onTap: onTap,
+          onHighlightChanged: _onHighlight,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(13, 12, 12, 12),
             child: Row(
@@ -652,6 +670,7 @@ class _AboutEntryCard extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }
