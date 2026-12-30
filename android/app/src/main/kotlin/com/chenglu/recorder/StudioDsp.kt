@@ -655,6 +655,9 @@ object StudioDsp {
             val wetDb = num(rv, "wetDb", 0.0).coerceIn(-60.0, 6.0)
             val dryGain = 10.0.pow(dryDb / 20.0)
             val wetGain = 10.0.pow(wetDb / 20.0)
+            // 干湿控制二选一：链里显式给了 Dry/Wet 独立增益就用它（专业干湿系统），
+            // 否则回退到旧的 mix 百分比，兼容早前保存的预设。
+            val hasDryWet = rv.containsKey("dryDb") || rv.containsKey("wetDb")
             for (c in 0 until channels) {
                 var dry = chans[c]
                 if (preDelay > 0) {
@@ -669,7 +672,9 @@ object StudioDsp {
                     var z = 0f
                     for (i in 0 until frames) { z = a * z + (1 - a) * wet[i]; wet[i] = z }
                 }
-                for (i in 0 until frames) chans[c][i] = (chans[c][i] * dryGain * (1 - mix) + wet[i] * wetGain * mix).toFloat().coerceIn(-2f, 2f)
+                val dG = if (hasDryWet) dryGain else (1.0 - mix)
+                val wG = if (hasDryWet) wetGain else mix
+                for (i in 0 until frames) chans[c][i] = (chans[c][i] * dG + wet[i] * wG).toFloat().coerceIn(-2f, 2f)
             }
         }
 

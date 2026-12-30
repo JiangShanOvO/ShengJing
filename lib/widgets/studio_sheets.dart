@@ -880,7 +880,8 @@ class _EffectSheetState extends State<_EffectSheet> {
         _slider('基础延迟', dblOf(chorus['delayMs'], 12), 5, 25, divisions: 20, fmt: (v) => '${v.toStringAsFixed(1)} ms', enabled: chorus['enabled'] == true, onChanged: (v) => _setSub('chorus', 'delayMs', v)),
         _slider('调制速率', dblOf(chorus['rateHz'], 0.8), 0.1, 3, divisions: 29, fmt: (v) => '${v.toStringAsFixed(2)} Hz', enabled: chorus['enabled'] == true, onChanged: (v) => _setSub('chorus', 'rateHz', v)),
         _switchRow('启用混响（Schroeder 空间）', null, reverb['enabled'] == true, (v) => _setSubBool('reverb', 'enabled', v)),
-        _slider('混响干湿比', dblOf(reverb['mix'], 20), 0, 100, divisions: 20, fmt: (v) => '${v.round()}%', enabled: reverb['enabled'] == true, onChanged: (v) => _setSub('reverb', 'mix', v)),
+        _slider('干声 Dry', dblOf(reverb['dryDb'], 0), -60, 6, divisions: 66, fmt: (v) => '${v.toStringAsFixed(0)} dB', enabled: reverb['enabled'] == true, onChanged: (v) => _setSub('reverb', 'dryDb', v)),
+        _slider('湿声 Wet', dblOf(reverb['wetDb'], -14), -60, 6, divisions: 66, fmt: (v) => '${v.toStringAsFixed(0)} dB', enabled: reverb['enabled'] == true, onChanged: (v) => _setSub('reverb', 'wetDb', v)),
         _slider('衰减时间', dblOf(reverb['decaySec'], 1.6), 0.2, 6, divisions: 29, fmt: (v) => '${v.toStringAsFixed(1)} s', enabled: reverb['enabled'] == true, onChanged: (v) => _setSub('reverb', 'decaySec', v)),
 
         _section('响度与峰值', sub: '归一化把峰值对齐到目标 dBFS'),

@@ -2721,13 +2721,13 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     );
   }
 
-  /// 混响环境预设：一键切换常见空间（size/decay/damping/preDelay/mix）。
+  /// 混响环境预设：一键切换常见空间（size/decay/damping/preDelay/wetDb）。
   static const Map<String, Map<String, double>> _reverbEnvs = {
-    '房间 Room': {'size': 0.30, 'decaySec': 0.6, 'damping': 60.0, 'preDelayMs': 5.0, 'mix': 16.0},
-    '大厅 Hall': {'size': 0.65, 'decaySec': 2.2, 'damping': 35.0, 'preDelayMs': 18.0, 'mix': 22.0},
-    '大堂/教堂 Church': {'size': 1.0, 'decaySec': 4.2, 'damping': 25.0, 'preDelayMs': 30.0, 'mix': 28.0},
-    '板式 Plate': {'size': 0.50, 'decaySec': 1.6, 'damping': 20.0, 'preDelayMs': 10.0, 'mix': 18.0},
-    '弹簧 Spring': {'size': 0.22, 'decaySec': 2.0, 'damping': 50.0, 'preDelayMs': 8.0, 'mix': 15.0},
+    '房间 Room': {'size': 0.30, 'decaySec': 0.6, 'damping': 60.0, 'preDelayMs': 5.0, 'wetDb': -16.0},
+    '大厅 Hall': {'size': 0.65, 'decaySec': 2.2, 'damping': 35.0, 'preDelayMs': 18.0, 'wetDb': -13.0},
+    '大堂/教堂 Church': {'size': 1.0, 'decaySec': 4.2, 'damping': 25.0, 'preDelayMs': 30.0, 'wetDb': -11.0},
+    '板式 Plate': {'size': 0.50, 'decaySec': 1.6, 'damping': 20.0, 'preDelayMs': 10.0, 'wetDb': -15.0},
+    '弹簧 Spring': {'size': 0.22, 'decaySec': 2.0, 'damping': 50.0, 'preDelayMs': 8.0, 'wetDb': -16.0},
   };
 
   static const Map<String, List<_ParamSpec>> _moduleSpecs = {
@@ -2787,7 +2787,6 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       _ParamSpec('preDelayMs', '预延迟 Pre-delay', 0, 250, 0, ' ms', '干声与早期反射之间的间隔'),
       _ParamSpec('size', '房间大小 Size', 0.1, 1.0, 2, '', '小=近场/房间，大=大堂/教堂'),
       _ParamSpec('damping', '高频阻尼 Damping', 0, 100, 0, '%', '越大高频衰减越快、音色越暖'),
-      _ParamSpec('mix', '混合 Mix', 0, 100, 0, '%', '干湿总比例'),
       _ParamSpec('dryDb', '干声 Dry', -60, 6, 1, ' dB', '原始信号电平'),
       _ParamSpec('wetDb', '湿声 Wet', -60, 6, 1, ' dB', '混响信号电平'),
     ],
