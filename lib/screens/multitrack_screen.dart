@@ -17,6 +17,8 @@ import '../widgets/studio_sheets.dart';
 import '../widgets/wave_detail_paint.dart';
 import 'audio_process_screen.dart' show StudioEditorScreen;
 
+part 'multitrack_controller.dart';
+
 // ===========================================================================
 // 入口：多轨音频处理 · 工程库
 // ===========================================================================
@@ -79,71 +81,125 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
   static const double _leftW = 94;
   static const double _rulerH = 26;
   static const List<double> _rowHeights = <double>[64, 84, 112];
-  double _rowH = 84; // 轨高缩放：紧凑 64 / 标准 84 / 宽松 112（只影响显示，不改音频）
-  int _rowHIdx = 1;
+  final MultiTrackEditorController _c = MultiTrackEditorController();
 
   StudioBridge get _bridge => widget.bridge;
 
-  Map<String, dynamic> _project = <String, dynamic>{};
-  String _pid = '';
-  int _revision = 0;
-  int _rate = 48000;
-  double _duration = 1;
+  double get _rowH => _c.rowH;
+  set _rowH(double v) => _c.rowH = v;
+  int get _rowHIdx => _c.rowHIdx;
+  set _rowHIdx(int v) => _c.rowHIdx = v;
 
-  double _pxPerSec = 64;
-  double _scrollSec = 0;
-  double _scrollY = 0;
-  double _stageW = 360;
-  double _stageH = 420;
-  bool _fitted = false;
+  Map<String, dynamic> get _project => _c.project;
+  set _project(Map<String, dynamic> v) => _c.project = v;
+  String get _pid => _c.pid;
+  set _pid(String v) => _c.pid = v;
+  int get _revision => _c.revision;
+  set _revision(int v) => _c.revision = v;
+  int get _rate => _c.rate;
+  set _rate(int v) => _c.rate = v;
+  double get _duration => _c.duration;
+  set _duration(double v) => _c.duration = v;
 
-  double _playhead = 0;
-  bool _playing = false;
-  bool _paused = false;
-  bool _busy = false;
-  bool _previewBusy = false;
-  Timer? _poll;
-  int _previewToken = 0;
+  double get _pxPerSec => _c.pxPerSec;
+  set _pxPerSec(double v) => _c.pxPerSec = v;
+  double get _scrollSec => _c.scrollSec;
+  set _scrollSec(double v) => _c.scrollSec = v;
+  double get _scrollY => _c.scrollY;
+  set _scrollY(double v) => _c.scrollY = v;
+  double get _stageW => _c.stageW;
+  set _stageW(double v) => _c.stageW = v;
+  double get _stageH => _c.stageH;
+  set _stageH(double v) => _c.stageH = v;
+  bool get _fitted => _c.fitted;
+  set _fitted(bool v) => _c.fitted = v;
 
-  bool _snap = true;
-  bool _edgeSnap = true;
-  bool _bladeTool = false;
-  bool _handTool = false;
-  bool _loop = false;
-  bool _autoFollow = true;
-  String? _selectedTrackId;
-  String? _selectedClipId;
-  double _clipWaveScale = 1.0; // 波形显示高度倍率（仅显示，不改音频数值）
+  double get _playhead => _c.playhead;
+  set _playhead(double v) => _c.playhead = v;
+  bool get _playing => _c.playing;
+  set _playing(bool v) => _c.playing = v;
+  bool get _paused => _c.paused;
+  set _paused(bool v) => _c.paused = v;
+  bool get _busy => _c.busy;
+  set _busy(bool v) => _c.busy = v;
+  bool get _previewBusy => _c.previewBusy;
+  set _previewBusy(bool v) => _c.previewBusy = v;
+  Timer? get _poll => _c.poll;
+  set _poll(Timer? v) => _c.poll = v;
+  int get _previewToken => _c.previewToken;
+  set _previewToken(int v) => _c.previewToken = v;
+
+  bool get _snap => _c.snap;
+  set _snap(bool v) => _c.snap = v;
+  bool get _edgeSnap => _c.edgeSnap;
+  set _edgeSnap(bool v) => _c.edgeSnap = v;
+  bool get _bladeTool => _c.bladeTool;
+  set _bladeTool(bool v) => _c.bladeTool = v;
+  bool get _handTool => _c.handTool;
+  set _handTool(bool v) => _c.handTool = v;
+  bool get _loop => _c.loop;
+  set _loop(bool v) => _c.loop = v;
+  bool get _autoFollow => _c.autoFollow;
+  set _autoFollow(bool v) => _c.autoFollow = v;
+  String? get _selectedTrackId => _c.selectedTrackId;
+  set _selectedTrackId(String? v) => _c.selectedTrackId = v;
+  String? get _selectedClipId => _c.selectedClipId;
+  set _selectedClipId(String? v) => _c.selectedClipId = v;
+  double get _clipWaveScale => _c.clipWaveScale;
+  set _clipWaveScale(double v) => _c.clipWaveScale = v;
 
   // 每个片段的按视口真实波形缓存
-  final Map<String, StudioWaveDetail> _clipWaves = <String, StudioWaveDetail>{};
-  final Set<String> _clipWaveInFlight = <String>{};
-  Timer? _waveTimer;
-  int _waveGen = 0;
+  Map<String, StudioWaveDetail> get _clipWaves => _c.clipWaves;
+  Set<String> get _clipWaveInFlight => _c.clipWaveInFlight;
+  Timer? get _waveTimer => _c.waveTimer;
+  set _waveTimer(Timer? v) => _c.waveTimer = v;
+  int get _waveGen => _c.waveGen;
+  set _waveGen(int v) => _c.waveGen = v;
 
   // 手势
-  String _gMode = '';
-  double _gStartPx = 64;
-  double _gStartScroll = 0;
-  double _gStartScrollY = 0;
-  double _gStartFocalX = 0;
-  double _gStartFocalY = 0;
-  double _gScaleAtSwitch = 1;
-  double _gPinchStartWave = 1.0;
-  double _gPinchVAtSwitch = 1.0;
-  double _gPinchHAtSwitch = 1.0;
-  String _gPinchAxis = '';
+  String get _gMode => _c.gMode;
+  set _gMode(String v) => _c.gMode = v;
+  double get _gStartPx => _c.gStartPx;
+  set _gStartPx(double v) => _c.gStartPx = v;
+  double get _gStartScroll => _c.gStartScroll;
+  set _gStartScroll(double v) => _c.gStartScroll = v;
+  double get _gStartScrollY => _c.gStartScrollY;
+  set _gStartScrollY(double v) => _c.gStartScrollY = v;
+  double get _gStartFocalX => _c.gStartFocalX;
+  set _gStartFocalX(double v) => _c.gStartFocalX = v;
+  double get _gStartFocalY => _c.gStartFocalY;
+  set _gStartFocalY(double v) => _c.gStartFocalY = v;
+  double get _gScaleAtSwitch => _c.gScaleAtSwitch;
+  set _gScaleAtSwitch(double v) => _c.gScaleAtSwitch = v;
+  double get _gPinchStartWave => _c.gPinchStartWave;
+  set _gPinchStartWave(double v) => _c.gPinchStartWave = v;
+  double get _gPinchVAtSwitch => _c.gPinchVAtSwitch;
+  set _gPinchVAtSwitch(double v) => _c.gPinchVAtSwitch = v;
+  double get _gPinchHAtSwitch => _c.gPinchHAtSwitch;
+  set _gPinchHAtSwitch(double v) => _c.gPinchHAtSwitch = v;
+  String get _gPinchAxis => _c.gPinchAxis;
+  set _gPinchAxis(String v) => _c.gPinchAxis = v;
   // 片段拖拽
-  String? _dragClipId;
-  String? _dragTrackId;
-  double _dragOrigStart = 0;
-  double _dragOrigEnd = 0;
-  double _dragOrigSrcStart = 0;
-  double _dragSrcDuration = 0;
-  double _dragPreviewStart = 0;
-  double _dragPreviewEnd = 0;
-  String? _dragPreviewTrackId;
-  bool _dragChanged = false;
+  String? get _dragClipId => _c.dragClipId;
+  set _dragClipId(String? v) => _c.dragClipId = v;
+  String? get _dragTrackId => _c.dragTrackId;
+  set _dragTrackId(String? v) => _c.dragTrackId = v;
+  double get _dragOrigStart => _c.dragOrigStart;
+  set _dragOrigStart(double v) => _c.dragOrigStart = v;
+  double get _dragOrigEnd => _c.dragOrigEnd;
+  set _dragOrigEnd(double v) => _c.dragOrigEnd = v;
+  double get _dragOrigSrcStart => _c.dragOrigSrcStart;
+  set _dragOrigSrcStart(double v) => _c.dragOrigSrcStart = v;
+  double get _dragSrcDuration => _c.dragSrcDuration;
+  set _dragSrcDuration(double v) => _c.dragSrcDuration = v;
+  double get _dragPreviewStart => _c.dragPreviewStart;
+  set _dragPreviewStart(double v) => _c.dragPreviewStart = v;
+  double get _dragPreviewEnd => _c.dragPreviewEnd;
+  set _dragPreviewEnd(double v) => _c.dragPreviewEnd = v;
+  String? get _dragPreviewTrackId => _c.dragPreviewTrackId;
+  set _dragPreviewTrackId(String? v) => _c.dragPreviewTrackId = v;
+  bool get _dragChanged => _c.dragChanged;
+  set _dragChanged(bool v) => _c.dragChanged = v;
 
   List<Map<String, dynamic>> get _tracks => trackListOf(_project);
 
@@ -155,10 +211,9 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
 
   @override
   void dispose() {
-    _poll?.cancel();
-    _waveTimer?.cancel();
     _waveGen++;
     _bridge.previewStop();
+    _c.dispose();
     super.dispose();
   }
 
@@ -283,7 +338,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
     _clipWaveInFlight.remove(key);
     final d = StudioWaveDetail.fromResult(res, mix: true);
     if (d != null && d.columns > 0 && d.data.isNotEmpty) {
-      setState(() => _clipWaves[cid] = d);
+      _c.refresh(() => _clipWaves[cid] = d);
     }
     // 不再递归重排：失败的片段不再每 70 ms 死循环重试；只有用户平移/缩放或工程变化时才重新请求
   }
@@ -307,7 +362,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
       final completed = res['completed'] == true;
       final pos = dblOf(res['positionSec'], _playhead);
       var moved = false;
-      setState(() {
+      _c.refresh(() {
         _playhead = pos.clamp(0.0, _duration).toDouble();
         if (completed || !playing) {
           _playing = false;
@@ -324,25 +379,25 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
     if (_busy || _previewBusy) return;
     if (_playing) {
       await _bridge.previewPause();
-      if (mounted) setState(() => _playing = false);
+      if (mounted) _c.refresh(() => _playing = false);
       return;
     }
     if (_paused) {
       await _bridge.previewResume();
       if (mounted) {
-        setState(() => _playing = true);
+        _c.refresh(() => _playing = true);
         _startPolling();
       }
       return;
     }
     final token = ++_previewToken;
-    setState(() => _previewBusy = true);
+    _c.refresh(() => _previewBusy = true);
     try {
       final res = await _bridge.preview({'id': _pid, 'startSec': _playhead, 'endSec': _duration, 'loop': _loop});
       if (!mounted || token != _previewToken) return;
       if (res['ok'] == true) {
         var moved = false;
-        setState(() {
+        _c.refresh(() {
           _playing = true;
           _paused = false;
           _previewBusy = false;
@@ -352,11 +407,11 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
         if (moved) _scheduleClipWaves();
         _startPolling();
       } else {
-        setState(() => _previewBusy = false);
+        _c.refresh(() => _previewBusy = false);
         _snack(res['error']?.toString() ?? '试听渲染失败');
       }
     } finally {
-      if (mounted && token == _previewToken && _previewBusy) setState(() => _previewBusy = false);
+      if (mounted && token == _previewToken && _previewBusy) _c.refresh(() => _previewBusy = false);
     }
   }
 
@@ -365,7 +420,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
     _previewToken++;
     await _bridge.previewStop();
     if (!mounted) return;
-    setState(() {
+    _c.refresh(() {
       _playing = false;
       _paused = false;
       _previewBusy = false;
@@ -374,7 +429,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
 
   Future<void> _seekTo(double t) async {
     final target = t.clamp(0.0, _duration).toDouble();
-    setState(() => _playhead = target);
+    _c.refresh(() => _playhead = target);
     if (_playing) await _bridge.previewSeek(target);
   }
 
@@ -384,23 +439,23 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
   Future<Map<String, dynamic>> _runEdit(Map<String, dynamic> args) async {
     if (_busy) return {'ok': false, 'error': '正在处理，请稍候'};
     await _stopPlayback();
-    setState(() => _busy = true);
+    _c.refresh(() => _busy = true);
     try {
       final res = await _bridge.edit(<String, dynamic>{'id': _pid, ...args});
       if (!mounted) return res;
       if (res['ok'] == true) {
-        setState(() {
+        _c.refresh(() {
           _adopt(res);
           _busy = false;
           _snapAfterEdit();
         });
       } else {
-        setState(() => _busy = false);
+        _c.refresh(() => _busy = false);
         _snack(res['error']?.toString() ?? '编辑失败');
       }
       return res;
     } finally {
-      if (mounted && _busy) setState(() => _busy = false);
+      if (mounted && _busy) _c.refresh(() => _busy = false);
     }
   }
 
@@ -419,12 +474,12 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
   Future<void> _undo() async {
     if (_busy) return;
     await _stopPlayback();
-    setState(() => _busy = true);
+    _c.refresh(() => _busy = true);
     final res = await _bridge.undo(_pid);
     if (!mounted) return;
-    setState(() => _busy = false);
+    _c.refresh(() => _busy = false);
     if (res['ok'] == true) {
-      setState(() => _adopt(res));
+      _c.refresh(() => _adopt(res));
       _snack('已撤销');
     } else {
       _snack(res['error']?.toString() ?? '撤销失败');
@@ -434,12 +489,12 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
   Future<void> _redo() async {
     if (_busy) return;
     await _stopPlayback();
-    setState(() => _busy = true);
+    _c.refresh(() => _busy = true);
     final res = await _bridge.redo(_pid);
     if (!mounted) return;
-    setState(() => _busy = false);
+    _c.refresh(() => _busy = false);
     if (res['ok'] == true) {
-      setState(() => _adopt(res));
+      _c.refresh(() => _adopt(res));
       _snack('已重做');
     } else {
       _snack(res['error']?.toString() ?? '重做失败');
@@ -449,7 +504,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
   Future<void> _reloadProject() async {
     final res = await _bridge.getProject(_pid);
     if (!mounted) return;
-    if (res['ok'] == true) setState(() => _adopt(res));
+    if (res['ok'] == true) _c.refresh(() => _adopt(res));
   }
 
   Future<void> _toggleTrackFlag(Map<String, dynamic> track, String key) async {
@@ -460,7 +515,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
     });
     if (!mounted) return;
     if (res['ok'] == true) {
-      setState(() => _adopt(res));
+      _c.refresh(() => _adopt(res));
     } else {
       _snack(res['error']?.toString() ?? '更新音轨失败');
     }
@@ -470,7 +525,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
     final avail = math.max(80.0, _stageW - _leftW);
     final center = _playhead.clamp(_scrollSec, _scrollSec + avail / _pxPerSec).toDouble();
     final newPx = (_pxPerSec * factor).clamp(8.0, 2200.0).toDouble();
-    setState(() {
+    _c.refresh(() {
       _pxPerSec = newPx;
       _scrollSec = (center - (avail / newPx) * 0.5).clamp(0.0, math.max(0.0, _duration - avail / newPx)).toDouble();
     });
@@ -479,7 +534,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
 
   void _fitView() {
     final avail = math.max(80.0, _stageW - _leftW);
-    setState(() {
+    _c.refresh(() {
       _pxPerSec = (avail / math.max(0.2, _duration)).clamp(8.0, 2200.0).toDouble();
       _scrollSec = 0;
       _scrollY = 0;
@@ -490,7 +545,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
 
   void _toggleRowHeight() {
     final next = (_rowHIdx + 1) % _rowHeights.length;
-    setState(() {
+    _c.refresh(() {
       _rowHIdx = next;
       _rowH = _rowHeights[next];
       _scrollY = _scrollY.clamp(0.0, _maxScrollY()).toDouble();
@@ -514,7 +569,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
     final maxS = math.max(0.0, _duration - avail / _pxPerSec);
     final ns = s.clamp(0.0, maxS).toDouble();
     if ((ns - _scrollSec).abs() < 1e-4) return;
-    setState(() => _scrollSec = ns);
+    _c.refresh(() => _scrollSec = ns);
     _scheduleClipWaves();
   }
 
@@ -528,7 +583,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
     final maxS = math.max(0.0, _duration - visNow);
     final ns = scrollSec.clamp(0.0, maxS).toDouble();
     if ((newPx - _pxPerSec).abs() < 0.01 && (ns - _scrollSec).abs() < 1e-4) return;
-    setState(() {
+    _c.refresh(() {
       _pxPerSec = newPx;
       _scrollSec = ns;
     });
@@ -538,17 +593,17 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
   Future<void> _toggleLoop() async {
     if (_busy || _previewBusy) return;
     final next = !_loop;
-    setState(() => _loop = next);
+    _c.refresh(() => _loop = next);
     if (!_playing && !_paused) return;
     final s = next ? 0.0 : _playhead.clamp(0.0, math.max(0.0, _duration - 0.05)).toDouble();
     final token = ++_previewToken;
-    setState(() => _previewBusy = true);
+    _c.refresh(() => _previewBusy = true);
     try {
       final res = await _bridge.preview({'id': _pid, 'startSec': s, 'endSec': _duration, 'loop': _loop});
       if (!mounted || token != _previewToken) return;
       if (res['ok'] == true) {
         var moved = false;
-        setState(() {
+        _c.refresh(() {
           _playing = true;
           _paused = false;
           _previewBusy = false;
@@ -558,11 +613,11 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
         if (moved) _scheduleClipWaves();
         _startPolling();
       } else {
-        setState(() => _previewBusy = false);
+        _c.refresh(() => _previewBusy = false);
         _snack(res['error']?.toString() ?? '试听渲染失败');
       }
     } finally {
-      if (mounted && token == _previewToken && _previewBusy) setState(() => _previewBusy = false);
+      if (mounted && token == _previewToken && _previewBusy) _c.refresh(() => _previewBusy = false);
     }
   }
 
@@ -761,7 +816,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
         } else {
           _gMode = 'move';
         }
-        setState(() {});
+        _c.refresh(() {});
         return;
       }
     }
@@ -801,7 +856,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
       if (_gPinchAxis == 'amp') {
         final ns = (_gPinchStartWave * relV).clamp(0.25, 6.0).toDouble();
         if ((ns - _clipWaveScale).abs() > 0.0005) {
-          setState(() => _clipWaveScale = ns);
+          _c.refresh(() => _clipWaveScale = ns);
         }
         return;
       }
@@ -811,7 +866,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
       final newPx = (_gStartPx * rel).clamp(8.0, 2200.0).toDouble();
       final anchor = _gStartScroll + math.max(0.0, _gStartFocalX - _leftW) / _gStartPx;
       final newScroll = (anchor - math.max(0.0, p.dx - _leftW) / newPx).clamp(0.0, math.max(0.0, _duration - avail / newPx)).toDouble();
-      setState(() {
+      _c.refresh(() {
         _pxPerSec = newPx;
         _scrollSec = newScroll;
       });
@@ -825,7 +880,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
       final avail = math.max(80.0, _stageW - _leftW);
       final maxS = math.max(0.0, _duration - avail / _pxPerSec);
       final nextScroll = (_gStartScroll - dx / _pxPerSec).clamp(0.0, maxS).toDouble();
-      setState(() {
+      _c.refresh(() {
         _scrollSec = nextScroll;
         _scrollY = (_gStartScrollY - dy).clamp(0.0, _maxScrollY()).toDouble();
       });
@@ -843,7 +898,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
       final resolved = _resolveNoOverlapStart(tidForCheck, snapped, dur, _dragClipId);
       // 上下拖动超过半行即切换目标音轨（支持空轨/悬空片段），并实时避让防重叠
       _dragChanged = (resolved - _dragOrigStart).abs() > 0.005 || (targetTid != null && targetTid != _dragTrackId);
-      setState(() {
+      _c.refresh(() {
         _dragPreviewStart = resolved;
         _dragPreviewEnd = resolved + dur;
         _dragPreviewTrackId = targetTid;
@@ -859,7 +914,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
       if (raw > minLeft + 0.02 && raw < maxLeft - 0.02) raw = _snapTime(raw);
       raw = raw.clamp(minLeft, maxLeft).toDouble();
       _dragChanged = (raw - _dragOrigStart).abs() > 0.005;
-      setState(() {
+      _c.refresh(() {
         _dragPreviewStart = raw;
         _dragPreviewEnd = _dragOrigEnd;
       });
@@ -874,7 +929,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
       if (raw > minRight + 0.02 && raw < maxRight - 0.02) raw = _snapTime(raw);
       raw = raw.clamp(minRight, math.max(minRight, maxRight)).toDouble();
       _dragChanged = (raw - _dragOrigEnd).abs() > 0.005;
-      setState(() {
+      _c.refresh(() {
         _dragPreviewStart = _dragOrigStart;
         _dragPreviewEnd = raw;
       });
@@ -894,7 +949,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
     _dragClipId = null;
     _dragPreviewTrackId = null;
     _dragChanged = false;
-    if (mounted) setState(() {});
+    if (mounted) _c.refresh(() {});
     if (mode == 'pinch' || mode == 'pan') _scheduleClipWaves(immediate: true);
     if (!changed || clipId == null || trackId == null) return;
     if (mode == 'move') {
@@ -946,12 +1001,12 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
           return;
         }
         if (p.dx >= 62 && p.dx <= 92) {
-          setState(() => _selectedTrackId = track['id']?.toString());
+          _c.refresh(() => _selectedTrackId = track['id']?.toString());
           _openTrackSheet(track);
           return;
         }
       }
-      setState(() => _selectedTrackId = track['id']?.toString());
+      _c.refresh(() => _selectedTrackId = track['id']?.toString());
       return;
     }
     final t = _scrollSec + (p.dx - _leftW) / _pxPerSec;
@@ -961,13 +1016,13 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
     }
     final clip = _clipAtPoint(p);
     if (clip != null) {
-      setState(() {
+      _c.refresh(() {
         _selectedClipId = clip['id']?.toString();
         _selectedTrackId = _tracks[idx]['id']?.toString();
       });
       _seekTo(t);
     } else {
-      setState(() {
+      _c.refresh(() {
         _selectedClipId = null;
         _selectedTrackId = _tracks[idx]['id']?.toString();
       });
@@ -993,7 +1048,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
     if (_busy) return;
     final track = _trackAtPoint(d.localPosition);
     if (track != null) {
-      setState(() => _selectedTrackId = track['id']?.toString());
+      _c.refresh(() => _selectedTrackId = track['id']?.toString());
       _openTrackSheet(track);
     }
   }
@@ -1077,7 +1132,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
                     final res = await _bridge.updateTrack({'id': _pid, 'trackId': tid, 'name': name.trim()});
                     if (!mounted || !ctx.mounted) return;
                     if (res['ok'] == true) {
-                      setState(() => _adopt(res));
+                      _c.refresh(() => _adopt(res));
                       Navigator.pop(ctx);
                     } else {
                       _snack(res['error']?.toString() ?? '重命名失败');
@@ -1111,7 +1166,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
                 });
                 if (!mounted || !ctx.mounted) return;
                 if (up['ok'] == true) {
-                  setState(() => _adopt(up));
+                  _c.refresh(() => _adopt(up));
                   Navigator.pop(ctx);
                   _snack('已应用音轨效果链（实时参与混音与导出，可撤销）');
                 } else {
@@ -1133,7 +1188,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
                           final up = await _bridge.updateTrack({'id': _pid, 'trackId': tid, 'chain': <String, dynamic>{}});
                           if (!mounted || !ctx.mounted) return;
                           if (up['ok'] == true) {
-                            setState(() => _adopt(up));
+                            _c.refresh(() => _adopt(up));
                             Navigator.pop(ctx);
                             _snack('已清除音轨效果链');
                           }
@@ -1154,7 +1209,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
                           final res = await _bridge.updateTrack({'id': _pid, 'trackId': tid, 'gainDb': gain, 'pan': pan});
                           if (!mounted || !ctx.mounted) return;
                           if (res['ok'] == true) {
-                            setState(() => _adopt(res));
+                            _c.refresh(() => _adopt(res));
                             setSheet(() {});
                             _snack('已更新音轨电平/声像');
                           } else {
@@ -1271,7 +1326,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
                           });
                           if (!mounted || !ctx.mounted) return;
                           if (res['ok'] == true) {
-                            setState(() => _adopt(res));
+                            _c.refresh(() => _adopt(res));
                             setSheet(() {});
                             _snack(spaceOn ? '已应用空间定位：${_azLabel(azimuth)} ${azimuth.toStringAsFixed(0)}° · 距离 ${distance.toStringAsFixed(2)}' : '已关闭该轨空间定位（恢复普通声像）');
                           } else {
@@ -1303,7 +1358,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
                       final res = await _bridge.removeTrack(_pid, tid);
                       if (!mounted || !ctx.mounted) return;
                       if (res['ok'] == true) {
-                        setState(() => _adopt(res));
+                        _c.refresh(() => _adopt(res));
                         Navigator.pop(ctx);
                         _snack('已删除音轨');
                       } else {
@@ -1616,7 +1671,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
     if (!mounted || picked == null) return;
     final choice = await pickImportChoice(context, _bridge, picked, targetMode: 'multi_append');
     if (!mounted || choice == null) return;
-    setState(() => _busy = true);
+    _c.refresh(() => _busy = true);
     await _stopPlayback();
     try {
       final Map<String, dynamic> res;
@@ -1639,7 +1694,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
         );
       }
       if (!mounted) return;
-      setState(() {
+      _c.refresh(() {
         _busy = false;
         if (res['ok'] == true) _adopt(res);
       });
@@ -1649,7 +1704,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
         _snack(res['error']?.toString() ?? '导入工程失败');
       }
     } catch (e) {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _c.refresh(() => _busy = false);
       _snack(friendlyError(e, fallback: '导入工程失败'));
     }
   }
@@ -1663,7 +1718,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
       (t) => t['id']?.toString() == _selectedTrackId,
       orElse: () => _tracks.first,
     );
-    setState(() => _selectedTrackId = track['id']?.toString());
+    _c.refresh(() => _selectedTrackId = track['id']?.toString());
     await _openTrackSheet(track);
   }
 
@@ -1672,19 +1727,19 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
       final files = await pickStudioAudioFiles(multiple: true);
       if (files == null || files.isEmpty) return;
       if (!mounted) return;
-      setState(() => _busy = true);
+      _c.refresh(() => _busy = true);
       await _stopPlayback();
       final res = await _bridge.addTracks(_pid, files);
       if (!mounted) return;
-      setState(() => _busy = false);
+      _c.refresh(() => _busy = false);
       if (res['ok'] == true) {
-        setState(() => _adopt(res));
+        _c.refresh(() => _adopt(res));
         _snack('已添加 ${files.length} 条音轨');
       } else {
         _snack(res['error']?.toString() ?? '添加音轨失败');
       }
     } catch (e) {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _c.refresh(() => _busy = false);
       _snack(friendlyError(e, fallback: '添加音轨失败'));
     }
   }
@@ -1694,39 +1749,44 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
   // -------------------------------------------------------------------------
   @override
   Widget build(BuildContext context) {
-    final rateTxt = _rate % 1000 == 0 ? '${_rate ~/ 1000}' : (_rate / 1000).toStringAsFixed(1);
-    final title = _project['name']?.toString() ?? '多轨工程';
-    final landscape = MediaQuery.orientationOf(context) == Orientation.landscape;
-    return StudioWorkbenchScaffold(
-      topBar: landscape
-          ? null
-          : StudioTopBar(
-              title: title,
-              subtitle: '多轨 · ${_tracks.length} 轨 · $rateTxt kHz · ${_busy ? '处理中…' : (_previewBusy ? '渲染试听…' : '自动保存 r$_revision')}',
-              actions: [
-                if (_busy || _previewBusy)
-                  Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: StudioColors.violet))),
-                StudioIcon(icon: Icons.undo_rounded, tooltip: '撤销', onTap: _busy ? null : _undo),
-                StudioIcon(icon: Icons.redo_rounded, tooltip: '重做', onTap: _busy ? null : _redo),
-                StudioIcon(icon: Icons.ios_share_rounded, tooltip: '导出', onTap: _busy ? null : _openExportSheet),
-              ],
-            ),
-      body: landscape
-          ? Column(children: [
-              _landscapeTopBar(title, rateTxt),
-              Expanded(child: _timelineArea()),
-              _overviewBar(compact: true),
-              _timelineToolbar(compact: true),
-              _bottomTools(compact: true),
-            ])
-          : Column(children: [
-              _transportBar(),
-              _timelineToolbar(),
-              Expanded(child: _timelineArea()),
-              _overviewBar(),
-              _statusRibbon(),
-              _bottomTools(),
-            ]),
+    return ListenableBuilder(
+      listenable: _c,
+      builder: (context, _) {
+        final rateTxt = _rate % 1000 == 0 ? '${_rate ~/ 1000}' : (_rate / 1000).toStringAsFixed(1);
+        final title = _project['name']?.toString() ?? '多轨工程';
+        final landscape = MediaQuery.orientationOf(context) == Orientation.landscape;
+        return StudioWorkbenchScaffold(
+          topBar: landscape
+              ? null
+              : StudioTopBar(
+                  title: title,
+                  subtitle: '多轨 · ${_tracks.length} 轨 · $rateTxt kHz · ${_busy ? '处理中…' : (_previewBusy ? '渲染试听…' : '自动保存 r$_revision')}',
+                  actions: [
+                    if (_busy || _previewBusy)
+                      Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: StudioColors.violet))),
+                    StudioIcon(icon: Icons.undo_rounded, tooltip: '撤销', onTap: _busy ? null : _undo),
+                    StudioIcon(icon: Icons.redo_rounded, tooltip: '重做', onTap: _busy ? null : _redo),
+                    StudioIcon(icon: Icons.ios_share_rounded, tooltip: '导出', onTap: _busy ? null : _openExportSheet),
+                  ],
+                ),
+          body: landscape
+              ? Column(children: [
+                  _landscapeTopBar(title, rateTxt),
+                  Expanded(child: _timelineArea()),
+                  _overviewBar(compact: true),
+                  _timelineToolbar(compact: true),
+                  _bottomTools(compact: true),
+                ])
+              : Column(children: [
+                  _transportBar(),
+                  _timelineToolbar(),
+                  Expanded(child: _timelineArea()),
+                  _overviewBar(),
+                  _statusRibbon(),
+                  _bottomTools(),
+                ]),
+        );
+      },
     );
   }
 
@@ -1929,13 +1989,13 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
               unit: '×',
               hint: '1.00× = 按当前可见区峰值自动填满片段高度',
               accent: StudioColors.cyan,
-              onChanged: (v) => setState(() => _clipWaveScale = v),
+              onChanged: (v) => _c.refresh(() => _clipWaveScale = v),
             ),
             const SizedBox(height: 8),
             Row(children: [
-              Expanded(child: StudioChip(label: '自动 1.0×', active: (_clipWaveScale - 1.0).abs() < 0.01, accent: StudioColors.green, onTap: () => setState(() => _clipWaveScale = 1.0))),
+              Expanded(child: StudioChip(label: '自动 1.0×', active: (_clipWaveScale - 1.0).abs() < 0.01, accent: StudioColors.green, onTap: () => _c.refresh(() => _clipWaveScale = 1.0))),
               const SizedBox(width: 8),
-              Expanded(child: StudioChip(label: '2.0×', active: (_clipWaveScale - 2.0).abs() < 0.01, accent: StudioColors.amber, onTap: () => setState(() => _clipWaveScale = 2.0))),
+              Expanded(child: StudioChip(label: '2.0×', active: (_clipWaveScale - 2.0).abs() < 0.01, accent: StudioColors.amber, onTap: () => _c.refresh(() => _clipWaveScale = 2.0))),
             ]),
           ]),
         );
@@ -1945,14 +2005,14 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
 
   Widget _timelineToolbar({bool compact = false}) {
     final chipList = <Widget>[
-      StudioChip(label: '吸附', icon: Icons.grid_4x4_rounded, active: _snap, accent: StudioColors.green, onTap: () => setState(() => _snap = !_snap)),
-      StudioChip(label: '边缘吸附', icon: Icons.align_horizontal_center_rounded, active: _edgeSnap, accent: StudioColors.green, onTap: () => setState(() => _edgeSnap = !_edgeSnap)),
+      StudioChip(label: '吸附', icon: Icons.grid_4x4_rounded, active: _snap, accent: StudioColors.green, onTap: () => _c.refresh(() => _snap = !_snap)),
+      StudioChip(label: '边缘吸附', icon: Icons.align_horizontal_center_rounded, active: _edgeSnap, accent: StudioColors.green, onTap: () => _c.refresh(() => _edgeSnap = !_edgeSnap)),
       StudioChip(
         label: '选择',
         icon: Icons.touch_app_rounded,
         active: !_handTool && !_bladeTool,
         accent: StudioColors.cyan,
-        onTap: () => setState(() {
+        onTap: () => _c.refresh(() {
           _handTool = false;
           _bladeTool = false;
         }),
@@ -1962,7 +2022,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
         icon: Icons.content_cut_rounded,
         active: _bladeTool,
         accent: StudioColors.amber,
-        onTap: () => setState(() {
+        onTap: () => _c.refresh(() {
           _bladeTool = !_bladeTool;
           _handTool = false;
         }),
@@ -1972,7 +2032,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
         icon: Icons.pan_tool_alt_rounded,
         active: _handTool,
         accent: StudioColors.violet,
-        onTap: () => setState(() {
+        onTap: () => _c.refresh(() {
           _handTool = !_handTool;
           _bladeTool = false;
         }),
@@ -1997,8 +2057,8 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
       max: 6.0,
       accent: StudioColors.cyan,
       compact: compact,
-      onChanged: (v) => setState(() => _clipWaveScale = v),
-      onReset: () => setState(() => _clipWaveScale = 1.0),
+      onChanged: (v) => _c.refresh(() => _clipWaveScale = v),
+      onReset: () => _c.refresh(() => _clipWaveScale = 1.0),
       onOpenSheet: _openClipWaveScaleSheet,
     );
     final icons = <Widget>[
@@ -2008,7 +2068,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
         compact: compact,
         size: 18,
         tooltip: _autoFollow ? '自动跟随播放：开（播放时翻页跟随）' : '自动跟随播放：关',
-        onTap: () => setState(() => _autoFollow = !_autoFollow),
+        onTap: () => _c.refresh(() => _autoFollow = !_autoFollow),
       ),
       StudioIcon(icon: Icons.zoom_out_rounded, compact: compact, size: 18, tooltip: '缩小', onTap: () => _zoomBy(0.72)),
       StudioIcon(icon: Icons.zoom_in_rounded, compact: compact, size: 18, tooltip: '放大', onTap: () => _zoomBy(1.38)),
@@ -2073,7 +2133,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
         child: Row(children: [
           _toolBtn('+ 音轨', Icons.add_rounded, _addTracksMenu, StudioColors.green, compact: compact),
           _toolBtn('片段', Icons.crop_free_rounded, _openClipSheet, StudioColors.amber, compact: compact),
-          _toolBtn('刀片', Icons.content_cut_rounded, () => setState(() {
+          _toolBtn('刀片', Icons.content_cut_rounded, () => _c.refresh(() {
             _bladeTool = !_bladeTool;
             _handTool = false;
           }), StudioColors.coral, compact: compact),
@@ -2116,7 +2176,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
         final s = dblOf(c['timelineStartSec']);
         final e = dblOf(c['endSec']);
         if (_playhead > s + 0.02 && _playhead < e - 0.02) {
-          setState(() => _selectedTrackId = t['id']?.toString());
+          _c.refresh(() => _selectedTrackId = t['id']?.toString());
           final res = await _runEdit({'op': 'splitClip', 'trackId': t['id'], 'atSec': _playhead});
           if (res['ok'] == true) _snack('已在播放头分割「${t['name']}」的片段');
           return;
@@ -2144,7 +2204,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(14),
                   onTap: () {
-                    setState(() {
+                    _c.refresh(() {
                       _selectedTrackId = t['id']?.toString();
                       _selectedClipId = null;
                     });
@@ -2292,7 +2352,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
                   ? null
                   : () async {
                       Navigator.pop(ctx);
-                      setState(() => _busy = true);
+                      _c.refresh(() => _busy = true);
                       await _stopPlayback();
                       final rows = <Map<String, dynamic>>[];
                       for (final t in _tracks) {
@@ -2307,9 +2367,9 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
                       }
                       final last = await _bridge.updateMix(_pid, rows);
                       if (!mounted) return;
-                      setState(() => _busy = false);
+                      _c.refresh(() => _busy = false);
                       if (last['ok'] == true) {
-                        setState(() => _adopt(last));
+                        _c.refresh(() => _adopt(last));
                         _snack('混音台设置已应用（单次提交，可撤销）');
                       } else {
                         _snack(last['error']?.toString() ?? '应用混音台失败');
@@ -2494,7 +2554,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
                   ? null
                   : () async {
                       Navigator.pop(ctx);
-                      setState(() => _busy = true);
+                      _c.refresh(() => _busy = true);
                       await _stopPlayback();
                       Map<String, dynamic> last = _project;
                       try {
@@ -2529,7 +2589,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
                           });
                         }
                         if (!mounted) return;
-                        setState(() {
+                        _c.refresh(() {
                           _busy = false;
                           if (last['ok'] == true) _adopt(last);
                         });
@@ -2540,7 +2600,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
                         }
                       } catch (e) {
                         if (mounted) {
-                          setState(() => _busy = false);
+                          _c.refresh(() => _busy = false);
                           _snack(friendlyError(e, fallback: '应用失败'));
                         }
                       }
@@ -2636,7 +2696,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
                   ? null
                   : () async {
                       Navigator.pop(ctx);
-                      setState(() => _busy = true);
+                      _c.refresh(() => _busy = true);
                       await _stopPlayback();
                       final last = await _bridge.updateTrack({
                         'id': _pid,
@@ -2646,7 +2706,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
                         ],
                       });
                       if (!mounted) return;
-                      setState(() {
+                      _c.refresh(() {
                         _busy = false;
                         if (last['ok'] == true) _adopt(last);
                       });
