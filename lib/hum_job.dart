@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'hum_composer_engine.dart';
 import 'hum_model.dart';
 import 'notation_painter.dart';
+import 'error_text.dart';
 
 enum HumJobState { running, done, error, cancelled }
 
@@ -156,7 +157,7 @@ class HumJobController extends ChangeNotifier {
         trackCount: trackCount,
       );
     } catch (e) {
-      _lastError = '提示编码失败：$e';
+      _lastError = friendlyError(e, fallback: '提示编码失败');
       notifyListeners();
       return false;
     }
@@ -206,7 +207,7 @@ class HumJobController extends ChangeNotifier {
       _startPolling();
       return true;
     } catch (e) {
-      _lastError = '无法启动生成任务：$e';
+      _lastError = friendlyError(e, fallback: '无法启动生成任务');
       notifyListeners();
       return false;
     }
@@ -296,7 +297,7 @@ class HumJobController extends ChangeNotifier {
             _lastError = null;
             _lastFinishedTick++;
           } catch (e) {
-            _lastError = '解码失败：$e';
+            _lastError = friendlyError(e, fallback: '解码失败');
             _job = HumJobProgress(
               jobId: snap.jobId,
               state: HumJobState.error,
@@ -320,7 +321,7 @@ class HumJobController extends ChangeNotifier {
       try { await _ch.invokeMethod('humJobDismiss', <String, dynamic>{'jobId': id}); } catch (_) {}
       notifyListeners();
     } catch (e) {
-      _lastError = '查询生成进度失败：$e';
+      _lastError = friendlyError(e, fallback: '查询生成进度失败');
       _job = HumJobProgress(
         jobId: id,
         state: HumJobState.error,

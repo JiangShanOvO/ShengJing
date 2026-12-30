@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
 
 import 'package:material_ui/material_ui.dart';
+import '../error_text.dart';
 
 import '../bridge.dart';
 import '../composer_engine.dart';
@@ -143,7 +144,7 @@ class _ComposerScreenState extends State<ComposerScreen> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('已导入编曲工程「$name」')));
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('导入工程失败：$e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e, fallback: '导入工程失败'))));
     } finally {
       if (mounted) setState(() => _importing = false);
     }
@@ -879,7 +880,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = '预览合成失败：$e';
+          _error = friendlyError(e, fallback: '预览合成失败');
         });
       }
     }
@@ -1005,7 +1006,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = '导出失败：$e';
+          _error = friendlyError(e, fallback: '导出失败');
         });
       }
     }
@@ -1063,7 +1064,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = 'MIDI 导出失败：$e';
+          _error = friendlyError(e, fallback: 'MIDI 导出失败');
         });
       }
     }
@@ -1204,7 +1205,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = 'MIDI 导入失败：$e';
+          _error = friendlyError(e, fallback: 'MIDI 导入失败');
         });
       }
     }

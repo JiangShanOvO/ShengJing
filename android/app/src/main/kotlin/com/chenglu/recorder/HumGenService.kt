@@ -47,7 +47,7 @@ class HumGenService : Service() {
             try { startForeground(NOTIF_ID, n) } catch (_: Throwable) { }
         }
         startTicker()
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     private fun startTicker() {

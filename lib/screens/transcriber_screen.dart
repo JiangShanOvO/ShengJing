@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../bridge.dart';
+import '../error_text.dart';
 import '../composer_engine.dart';
 import '../composer_projects.dart';
 import '../live_models.dart';
@@ -447,7 +448,7 @@ class _TranscriberScreenState extends State<TranscriberScreen> {
     } catch (e) {
       if (mounted) {
         _setBusy(false);
-        setState(() => _msg = '导入失败：$e');
+        setState(() => _msg = friendlyError(e, fallback: '导入失败'));
       }
     }
   }
@@ -490,7 +491,7 @@ class _TranscriberScreenState extends State<TranscriberScreen> {
     } catch (e) {
       if (mounted) {
         _setBusy(false);
-        setState(() => _msg = '打开工程失败：$e');
+        setState(() => _msg = friendlyError(e, fallback: '打开工程失败'));
       }
     }
   }
@@ -560,7 +561,7 @@ class _TranscriberScreenState extends State<TranscriberScreen> {
     } catch (e) {
       if (mounted) {
         _setBusy(false);
-        setState(() => _msg = '识别失败：$e');
+        setState(() => _msg = friendlyError(e, fallback: '识别失败'));
       }
     }
   }
@@ -809,7 +810,7 @@ class _TranscriberScreenState extends State<TranscriberScreen> {
     } catch (e) {
       if (mounted) {
         _setBusy(false);
-        setState(() => _msg = '试听失败：$e');
+        setState(() => _msg = friendlyError(e, fallback: '试听失败'));
       }
     }
   }
@@ -841,7 +842,7 @@ class _TranscriberScreenState extends State<TranscriberScreen> {
         if (mounted) setState(() => _previewSourceOn = false);
       });
     } catch (e) {
-      if (mounted) setState(() => _msg = '无法试听原音：$e');
+      if (mounted) setState(() => _msg = friendlyError(e, fallback: '无法试听原音'));
     }
   }
 
@@ -865,7 +866,7 @@ class _TranscriberScreenState extends State<TranscriberScreen> {
     } catch (e) {
       if (mounted) {
         _setBusy(false);
-        setState(() => _msg = '保存失败：$e');
+        setState(() => _msg = friendlyError(e, fallback: '保存失败'));
       }
     }
   }
@@ -903,7 +904,7 @@ class _TranscriberScreenState extends State<TranscriberScreen> {
     } catch (e) {
       if (mounted) {
         _setBusy(false);
-        setState(() => _msg = 'MIDI 导出失败：$e');
+        setState(() => _msg = friendlyError(e, fallback: 'MIDI 导出失败'));
       }
     }
   }
@@ -949,7 +950,7 @@ class _TranscriberScreenState extends State<TranscriberScreen> {
     } catch (e) {
       if (mounted) {
         _setBusy(false);
-        setState(() => _msg = 'PDF 导出失败：$e');
+        setState(() => _msg = friendlyError(e, fallback: 'PDF 导出失败'));
       }
     }
   }

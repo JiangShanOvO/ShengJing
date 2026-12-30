@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'bridge.dart';
+import 'error_text.dart';
+import 'log.dart';
 import 'models.dart';
 
 enum RecorderPhase { idle, preparing, recording, paused, resuming, stopping }
@@ -158,7 +160,7 @@ class RecorderController extends ChangeNotifier {
       }
       await _loadBootstrap();
     } catch (e) {
-      initError = '初始化失败：$e';
+      initError = friendlyError(e, fallback: '初始化失败');
       errorMessage = initError;
     }
     initialized = true;
@@ -193,7 +195,7 @@ class RecorderController extends ChangeNotifier {
       await _loadBootstrap();
       errorMessage = null;
     } catch (e) {
-      errorMessage = '刷新失败：$e';
+      errorMessage = friendlyError(e, fallback: '刷新失败');
     }
     notifyListeners();
   }
@@ -225,7 +227,7 @@ class RecorderController extends ChangeNotifier {
         notifyListeners();
       }
     } catch (e) {
-      errorMessage = '请求权限失败：$e';
+      errorMessage = friendlyError(e, fallback: '请求权限失败');
       notifyListeners();
     }
   }
@@ -233,7 +235,9 @@ class RecorderController extends ChangeNotifier {
   Future<void> openAppSettings() async {
     try {
       await _bridge.openAppSettings();
-    } catch (_) {}
+    } catch (e) {
+      AppLog.w('打开系统设置', e);
+    }
   }
 
   Future<void> _handleResumed() async {
@@ -251,7 +255,9 @@ class RecorderController extends ChangeNotifier {
         await refreshDevices(silent: true);
         await refreshSessions();
       }
-    } catch (_) {}
+    } catch (e) {
+      AppLog.w('恢复后刷新设备/会话', e);
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -474,7 +480,7 @@ class RecorderController extends ChangeNotifier {
       }
     } catch (e) {
       monitorEnabled = false;
-      errorMessage = '切换耳返失败：$e';
+      errorMessage = friendlyError(e, fallback: '切换耳返失败');
     }
     notifyListeners();
   }
@@ -523,7 +529,7 @@ class RecorderController extends ChangeNotifier {
     } catch (e) {
       screenAudioEnabled = false;
       screenCaptureGranted = false;
-      errorMessage = '请求屏幕音频授权失败：$e';
+      errorMessage = friendlyError(e, fallback: '请求屏幕音频授权失败');
     }
     notifyListeners();
   }
@@ -995,8 +1001,8 @@ int _negotiateRate(InputDevice d, int requested) {
       final fallback = <String, dynamic>{
         'ok': false,
         'independent': false,
-        'error': '设备预检失败：$e',
-        'reason': '设备预检失败：$e',
+        'error': friendlyError(e, fallback: '设备预检失败'),
+        'reason': friendlyError(e, fallback: '设备预检失败'),
       };
       lastProbe = fallback;
       return fallback;
@@ -1056,7 +1062,7 @@ int _negotiateRate(InputDevice d, int requested) {
       }
       notifyListeners();
     } catch (e) {
-      errorMessage = '启动录音失败：$e';
+      errorMessage = friendlyError(e, fallback: '启动录音失败');
       if (phase == RecorderPhase.preparing) phase = RecorderPhase.idle;
       active = null;
       notifyListeners();
@@ -1079,7 +1085,7 @@ int _negotiateRate(InputDevice d, int requested) {
       }
       notifyListeners();
     } catch (e) {
-      errorMessage = '暂停失败：$e';
+      errorMessage = friendlyError(e, fallback: '暂停失败');
       notifyListeners();
     }
   }
@@ -1103,7 +1109,7 @@ int _negotiateRate(InputDevice d, int requested) {
       }
       notifyListeners();
     } catch (e) {
-      errorMessage = '恢复录音失败：$e';
+      errorMessage = friendlyError(e, fallback: '恢复录音失败');
       if (phase == RecorderPhase.resuming) phase = RecorderPhase.paused;
       notifyListeners();
     }
@@ -1139,7 +1145,7 @@ int _negotiateRate(InputDevice d, int requested) {
       }
       notifyListeners();
     } catch (e) {
-      errorMessage = '保存录音失败：$e';
+      errorMessage = friendlyError(e, fallback: '保存录音失败');
       if (phase == RecorderPhase.stopping) phase = RecorderPhase.idle;
       active = null;
       notifyListeners();

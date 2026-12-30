@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'bridge.dart';
 import 'lab_models.dart';
 import 'models.dart';
+import 'error_text.dart';
 
 /// 音频分析 / 文件转换工作台的状态控制器。
 /// 独立于 RecorderController，避免与录音状态互相干扰。
@@ -112,7 +113,7 @@ class LabController extends ChangeNotifier {
         analysisNotice = null;
       }
     } catch (e) {
-      analysisError = '音频分析失败：$e';
+      analysisError = friendlyError(e, fallback: '音频分析失败');
       analysisNotice = null;
     } finally {
       analysisBusy = false;
@@ -260,7 +261,7 @@ class LabController extends ChangeNotifier {
         convertError = res['error']?.toString() ?? '转换失败';
       }
     } catch (e) {
-      convertError = '转换失败：$e';
+      convertError = friendlyError(e, fallback: '转换失败');
     } finally {
       convertBusy = false;
       notifyListeners();

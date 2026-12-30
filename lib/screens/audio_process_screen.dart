@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'dart:ui' show FontFeature;
 
 import 'package:material_ui/material_ui.dart';
+import '../error_text.dart';
 
 import '../controller.dart';
 import '../models.dart';
@@ -2069,7 +2070,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       final res = await _runEdit({'op': 'insert', 'file': files.first, 'atSec': _playhead});
       if (res['ok'] == true) _snack('已在播放头插入音频');
     } catch (e) {
-      _snack('插入失败：$e');
+      _snack(friendlyError(e, fallback: '插入失败'));
     }
   }
 
@@ -2262,7 +2263,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       data = await widget.bridge.getPresets();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('读取预设失败：$e')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e, fallback: '读取预设失败'))));
       }
       return;
     }
@@ -2282,7 +2283,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
             setSheet(() => current = updated);
           } catch (e) {
             if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('保存预设失败：$e')));
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e, fallback: '保存预设失败'))));
             }
           }
         }
@@ -2343,7 +2344,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
                             setSheet(() => current = updated);
                           } catch (e) {
                             if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('删除预设失败：$e')));
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e, fallback: '删除预设失败'))));
                             }
                           }
                         },

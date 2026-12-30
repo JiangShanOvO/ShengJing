@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import '../error_text.dart';
 
 import '../about_info.dart';
 import '../controller.dart';
@@ -166,7 +167,7 @@ class _StudioScreenState extends State<StudioScreen> {
       });
       _toast('已导入背景音：${_guideName}（仅监听，不会录入分轨）');
     } catch (e) {
-      if (mounted) _toast('导入背景音失败：$e');
+      if (mounted) _toast(friendlyError(e, fallback: '导入背景音失败'));
     } finally {
       if (mounted) setState(() => _guideBusy = false);
     }

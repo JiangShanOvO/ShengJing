@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../error_text.dart';
 
 import '../studio_models.dart';
 import '../theme.dart';
@@ -143,7 +144,7 @@ class _CompingScreenState extends State<CompingScreen> {
     } catch (e) {
       if (mounted) {
         _setBusy(false);
-        setState(() => _msg = '导入失败：$e');
+        setState(() => _msg = friendlyError(e, fallback: '导入失败'));
       }
     }
   }
@@ -177,7 +178,7 @@ class _CompingScreenState extends State<CompingScreen> {
     } catch (e) {
       if (mounted) {
         _setBusy(false);
-        setState(() => _msg = '打开失败：$e');
+        setState(() => _msg = friendlyError(e, fallback: '打开失败'));
       }
     }
   }
@@ -225,7 +226,7 @@ class _CompingScreenState extends State<CompingScreen> {
     } catch (e) {
       if (mounted) {
         _setBusy(false);
-        setState(() => _msg = '拼接失败：$e');
+        setState(() => _msg = friendlyError(e, fallback: '拼接失败'));
       }
     }
   }

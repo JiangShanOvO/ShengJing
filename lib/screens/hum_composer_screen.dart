@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../error_text.dart';
 import '../composer_engine.dart';
 import '../composer_projects.dart';
 import '../hum_composer_engine.dart';
@@ -102,7 +103,7 @@ class _HumComposerScreenState extends State<HumComposerScreen> {
     }
     if (job != null && job.state == HumJobState.error) {
       final err = ctrl.lastError ?? job.error ?? '未知错误';
-      setState(() => _msg = '模型推理失败，已回退规则基线：$err');
+      setState(() => _msg = friendlyError(err, fallback: '模型推理失败，已回退规则基线'));
       ctrl.clearProblem();
       _fallbackToRule();
     }
@@ -119,7 +120,7 @@ class _HumComposerScreenState extends State<HumComposerScreen> {
       );
       if (mounted) setState(() => _result = fallback);
     } catch (e2) {
-      if (mounted) setState(() => _msg = '模型与规则编配都失败：$e2');
+      if (mounted) setState(() => _msg = friendlyError(e2, fallback: '模型与规则编配都失败'));
     }
   }
 
@@ -320,7 +321,7 @@ class _HumComposerScreenState extends State<HumComposerScreen> {
     } catch (e) {
       if (mounted) {
         _setBusy(false);
-        setState(() => _msg = '导入失败：$e');
+        setState(() => _msg = friendlyError(e, fallback: '导入失败'));
       }
     }
   }
@@ -360,7 +361,7 @@ class _HumComposerScreenState extends State<HumComposerScreen> {
     } catch (e) {
       if (mounted) {
         _setBusy(false);
-        setState(() => _msg = '打开音频失败：$e');
+        setState(() => _msg = friendlyError(e, fallback: '打开音频失败'));
       }
     }
   }
@@ -403,7 +404,7 @@ class _HumComposerScreenState extends State<HumComposerScreen> {
     } catch (e) {
       if (mounted) {
         _setBusy(false);
-        setState(() => _msg = '转谱失败：$e');
+        setState(() => _msg = friendlyError(e, fallback: '转谱失败'));
       }
     }
   }
@@ -467,10 +468,10 @@ class _HumComposerScreenState extends State<HumComposerScreen> {
         );
         setState(() {
           _result = fallback;
-          _msg = '模型推理失败，已回退规则基线：$err';
+          _msg = friendlyError(err, fallback: '模型推理失败，已回退规则基线');
         });
       } catch (e2) {
-        setState(() => _msg = '模型与规则编配都失败：$err / $e2');
+        setState(() => _msg = friendlyError(e2, fallback: '模型与规则编配都失败'));
       }
       return;
     }
@@ -487,7 +488,7 @@ class _HumComposerScreenState extends State<HumComposerScreen> {
         _msg = null;
       });
     } catch (e) {
-      setState(() => _msg = '编配失败：$e');
+      setState(() => _msg = friendlyError(e, fallback: '编配失败'));
     }
   }
 
@@ -532,7 +533,7 @@ class _HumComposerScreenState extends State<HumComposerScreen> {
     } catch (e) {
       if (mounted) {
         _setBusy(false);
-        setState(() => _msg = '试听失败：$e');
+        setState(() => _msg = friendlyError(e, fallback: '试听失败'));
       }
     }
   }
@@ -562,7 +563,7 @@ class _HumComposerScreenState extends State<HumComposerScreen> {
     } catch (e) {
       if (mounted) {
         _setBusy(false);
-        setState(() => _msg = '保存失败：$e');
+        setState(() => _msg = friendlyError(e, fallback: '保存失败'));
       }
     }
   }
@@ -600,7 +601,7 @@ class _HumComposerScreenState extends State<HumComposerScreen> {
     } catch (e) {
       if (mounted) {
         _setBusy(false);
-        setState(() => _msg = 'MIDI 导出失败：$e');
+        setState(() => _msg = friendlyError(e, fallback: 'MIDI 导出失败'));
       }
     }
   }
@@ -676,7 +677,7 @@ class _HumComposerScreenState extends State<HumComposerScreen> {
     } catch (e) {
       if (mounted) {
         _setBusy(false);
-        setState(() => _msg = 'PDF 导出失败：$e');
+        setState(() => _msg = friendlyError(e, fallback: 'PDF 导出失败'));
       }
     }
   }

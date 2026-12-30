@@ -4,6 +4,7 @@ import 'dart:ui' show FontFeature;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import '../error_text.dart';
 import '../widgets/common.dart';
 
 import '../controller.dart';
@@ -1649,7 +1650,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
       }
     } catch (e) {
       if (mounted) setState(() => _busy = false);
-      _snack('导入工程失败：$e');
+      _snack(friendlyError(e, fallback: '导入工程失败'));
     }
   }
 
@@ -1684,7 +1685,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
       }
     } catch (e) {
       if (mounted) setState(() => _busy = false);
-      _snack('添加音轨失败：$e');
+      _snack(friendlyError(e, fallback: '添加音轨失败'));
     }
   }
 
@@ -2510,7 +2511,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
                       } catch (e) {
                         if (mounted) {
                           setState(() => _busy = false);
-                          _snack('应用失败：$e');
+                          _snack(friendlyError(e, fallback: '应用失败'));
                         }
                       }
                     },

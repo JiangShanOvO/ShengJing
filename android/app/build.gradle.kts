@@ -47,4 +47,6 @@ dependencies {
     implementation(files("libs/jump3r-1.0.5.jar"))
     // 哼作 V0.1 本地 Transformer 推理（模型随 assets 打包，离线运行）
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
+    // 原生层纯函数单测（采样器 / 解码），跑在 JVM 上不依赖设备。
+    testImplementation("junit:junit:4.13.2")
 }

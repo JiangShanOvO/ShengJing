@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import '../error_text.dart';
 
 import '../controller.dart';
 import '../models.dart';
@@ -130,7 +131,7 @@ class _ExportSheetState extends State<_ExportSheet> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = '导出失败：$e';
+        _error = friendlyError(e, fallback: '导出失败');
       });
     }
   }

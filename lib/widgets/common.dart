@@ -510,7 +510,10 @@ class CircleIconButton extends StatelessWidget {
         child: SizedBox(width: size, height: size, child: Icon(icon, size: iconSize, color: fgColor)),
       ),
     );
-    return tooltip == null ? JellyPress(enabled: onTap != null, pressScale: 0.86, child: btn) : Tooltip(message: tooltip!, child: JellyPress(enabled: onTap != null, pressScale: 0.86, child: btn));
+    final wrapped = tooltip == null
+        ? JellyPress(enabled: onTap != null, pressScale: 0.86, child: btn)
+        : Tooltip(message: tooltip!, child: JellyPress(enabled: onTap != null, pressScale: 0.86, child: btn));
+    return Semantics(button: true, enabled: onTap != null, label: tooltip, child: wrapped);
   }
 }
 

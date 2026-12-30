@@ -136,6 +136,25 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
   /// 页面舞台：所有已访问页面常驻（离屏用 Offstage + TickerMode 暂停动画，保留状态）。
   /// 转场时同时显示旧页与新页：首页→工作台时首页垫底、新页从卡片矩形展开；
   /// 返回首页时首页铺底、旧页缩回卡片矩形。
+  /// 顶栏纳入转场：与进入页同向的淡入 + 轻微下滑，让整页（含顶栏）一起动，
+  /// 接近「设置 / 关于」整条路由入场的观感，而不是顶栏静止、只有内容区动。
+  Widget _topBarHost(Widget topBar) {
+    return AnimatedBuilder(
+      animation: _transCtrl,
+      child: topBar,
+      builder: (context, child) {
+        if (_transMode == 'none') return child!;
+        final t = _transCtrl.value;
+        final op = _incomingOpacity(t);
+        final slide = 0.05 * (1.0 - Curves.easeOutQuart.transform(t.clamp(0.0, 1.0)));
+        return Opacity(
+          opacity: op,
+          child: Transform.translate(offset: Offset(0, -slide * 56), child: child),
+        );
+      },
+    );
+  }
+
   Widget _buildStage() {
     return LayoutBuilder(builder: (context, constraints) {
       final size = constraints.biggest;
@@ -499,25 +518,25 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                   ),
                   Expanded(
                     child: Column(children: [
-                      _TopBar(
+                      _topBarHost(_TopBar(
                         title: _titles[_dest],
                         controller: widget.controller,
                         onMenu: () => _scaffoldKey.currentState?.openDrawer(),
                         onHome: _dest == AppDest.home ? null : () => _navigate(AppDest.home),
                         dense: true,
-                      ),
+                      )),
                       Expanded(child: _buildStage()),
                     ]),
                   ),
                 ])
               : Column(
                   children: [
-                    _TopBar(
+                    _topBarHost(_TopBar(
                       title: _titles[_dest],
                       controller: widget.controller,
                       onMenu: () => _scaffoldKey.currentState?.openDrawer(),
                       onHome: _dest == AppDest.home ? null : () => _navigate(AppDest.home),
-                    ),
+                    )),
                     Expanded(child: _buildStage()),
                   ],
                 ),

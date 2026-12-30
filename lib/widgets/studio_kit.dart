@@ -1,6 +1,7 @@
 import 'dart:ui' show FontFeature;
 
 import 'package:material_ui/material_ui.dart';
+import '../error_text.dart';
 
 import '../models.dart';
 import '../studio_models.dart';
@@ -735,7 +736,7 @@ class _StudioProjectLibraryState extends State<StudioProjectLibrary> {
       await widget.onCreateFiles(files);
       await _refresh();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('导入失败：$e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e, fallback: '导入失败'))));
     } finally {
       if (mounted) setState(() => _creating = false);
     }
@@ -777,7 +778,7 @@ class _StudioProjectLibraryState extends State<StudioProjectLibrary> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('已导入工程「$name」')));
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('导入工程失败：$e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e, fallback: '导入工程失败'))));
     } finally {
       if (mounted) setState(() => _importingProject = false);
     }
@@ -810,7 +811,7 @@ class _StudioProjectLibraryState extends State<StudioProjectLibrary> {
         content: Text(singleTarget ? '已从$what「${picked.name}」导入为新的单轨工程' : '已从$what「${picked.name}」导入 ${choice.importCount} 条音轨为新多轨工程'),
       ));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('从工程导入失败：$e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e, fallback: '从工程导入失败'))));
     } finally {
       if (mounted) {
         setState(() {
@@ -984,7 +985,7 @@ class _StudioProjectLibraryState extends State<StudioProjectLibrary> {
                           await widget.onCreateFiles([file]);
                           await _refresh();
                         } catch (e) {
-                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('导入失败：$e')));
+                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e, fallback: '导入失败'))));
                         } finally {
                           if (mounted) setState(() => _creating = false);
                         }

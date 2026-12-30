@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'composer_engine.dart';
 import 'live_models.dart';
+import 'log.dart';
 
 /// 一个保存在应用私有目录里的编曲工程（`composer/projects/<id>/project.json`）。
 class ComposerProjectInfo {
@@ -87,11 +88,14 @@ Future<List<ComposerProjectInfo>> listComposerProjects() async {
           steps: (p['steps'] as num?)?.toInt() ?? 32,
           modified: await f.lastModified(),
         ));
-      } catch (_) {
+      } catch (e) {
         // 忽略无法解析的工程目录
+        AppLog.w('解析工程失败 $f', e);
       }
     }
-  } catch (_) {}
+  } catch (e) {
+    AppLog.w('列出编曲工程', e);
+  }
   out.sort((a, b) => b.modified.compareTo(a.modified));
   return out;
 }

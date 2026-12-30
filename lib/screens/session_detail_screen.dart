@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import '../error_text.dart';
 
 import '../controller.dart';
 import '../models.dart';
@@ -184,7 +185,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
         _playTarget = '';
         _playError = e.toString();
       });
-      _toast('试听失败：$e');
+      _toast(friendlyError(e, fallback: '试听失败'));
     }
   }
 
@@ -198,7 +199,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
         _toast(res['error']?.toString() ?? '操作失败');
       }
     } catch (e) {
-      _toast('播放控制失败：$e');
+      _toast(friendlyError(e, fallback: '播放控制失败'));
     }
   }
 

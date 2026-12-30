@@ -12,6 +12,8 @@ import java.nio.LongBuffer
 import java.util.Random
 import java.util.concurrent.Executors
 import kotlin.math.exp
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * 哼作 V0.2（HumTransformer，d_model=768 / 12 头 / 8 层，约 58.7M 参数）本地 ONNX 推理。
@@ -351,7 +353,8 @@ object HumModel {
         }
         val scaled = DoubleArray(n) { logits[it] / temperature }
         val order = (0 until n).filter { it != banIndex }.sortedByDescending { scaled[it] }
-        val k = if (topK > 0) minOf(topK, n) else n
+        // k 必须按 order.size（排除 banIndex 后的实际候选数）截断，否则 banIndex 生效时会越界。
+        val k = if (topK > 0) minOf(topK, order.size) else order.size
         val maxLogit = scaled[order[0]]
         val weights = DoubleArray(n) { 0.0 }
         var kept = 0
@@ -534,6 +537,49 @@ object HumJobs {
         synchronized(lock) { if (active === j) active = null }
     }
 
+    private fun resultFile(context: Context): File {
+        val base = context.getExternalFilesDir(null) ?: context.filesDir
+        val dir = File(base, "hum_jobs").apply { mkdirs() }
+        return File(dir, "last_result.json")
+    }
+
+    /** 生成完成后把结果 token 落盘，进程被系统杀掉后仍可恢复（配合 HumGenService START_STICKY）。 */
+    private fun persistResult(context: Context, job: Job) {
+        if (job.state != "done" || job.resultTokens == null) return
+        try {
+            val arr = JSONArray()
+            job.resultTokens!!.forEach { arr.put(it) }
+            val obj = JSONObject()
+            obj.put("jobId", job.id)
+            obj.put("state", "done")
+            obj.put("bars", job.resultBars)
+            obj.put("generated", job.resultGenerated)
+            obj.put("tokens", arr)
+            resultFile(context).writeText(obj.toString())
+        } catch (_: Throwable) { }
+    }
+
+    /** 进程重启后尝试恢复上次已完成的结果（若尚未被前端 dismiss / 覆盖）。 */
+    fun restoreLastResult(context: Context): Map<String, Any?>? {
+        return try {
+            val f = resultFile(context)
+            if (!f.exists()) return null
+            val obj = JSONObject(f.readText())
+            if (obj.optString("state") != "done") return null
+            val tokens = obj.optJSONArray("tokens")
+            val list = mutableListOf<Int>()
+            if (tokens != null) for (i in 0 until tokens.length()) list.add(tokens.getInt(i))
+            mapOf(
+                "ok" to true,
+                "jobId" to obj.optString("jobId"),
+                "state" to "done",
+                "bars" to obj.optInt("bars"),
+                "generated" to obj.optInt("generated"),
+                "resultTokens" to list,
+            )
+        } catch (_: Throwable) { null }
+    }
+
     private fun runJob(context: Context, job: Job) {
         job.startedAt = System.currentTimeMillis()
         val kv = HumModel.KvBuffers(HumModel.MAX_SEQ)
@@ -587,6 +633,7 @@ object HumJobs {
                 job.error = "模型没有生成可用小节"
             } else {
                 job.state = "done"
+                persistResult(context, job)
             }
         } catch (t: Throwable) {
             job.error = t.message ?: t.javaClass.simpleName
