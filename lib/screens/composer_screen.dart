@@ -521,6 +521,9 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
   bool _previewing = false;
   Timer? _previewTimer;
   String? _error;
+  /// 编曲撤销/重做历史栈（工程快照，上限 50 步）。
+  final List<Map<String, dynamic>> _undoStack = <Map<String, dynamic>>[];
+  final List<Map<String, dynamic>> _redoStack = <Map<String, dynamic>>[];
   final TextEditingController _nameCtrl = TextEditingController();
 
   List<Map<String, dynamic>> get _tracks {
@@ -796,7 +799,30 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
   }
 
   void _mutate(VoidCallback fn) {
+    _undoStack.add(_deepCopyProject());
+    if (_undoStack.length > 50) _undoStack.removeAt(0);
+    _redoStack.clear();
     setState(fn);
+    _scheduleSave();
+  }
+
+  Map<String, dynamic> _deepCopyProject() => jsonDecode(jsonEncode(_project)) as Map<String, dynamic>;
+
+  bool get _canUndo => _undoStack.isNotEmpty && !_busy;
+
+  bool get _canRedo => _redoStack.isNotEmpty && !_busy;
+
+  void _undo() {
+    if (!_canUndo) return;
+    _redoStack.add(_deepCopyProject());
+    setState(() => _project = _undoStack.removeLast());
+    _scheduleSave();
+  }
+
+  void _redo() {
+    if (!_canRedo) return;
+    _undoStack.add(_deepCopyProject());
+    setState(() => _project = _redoStack.removeLast());
     _scheduleSave();
   }
 
@@ -1499,6 +1525,12 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
           Expanded(child: _actionBtn(label: '量化', icon: Icons.grid_on_rounded, color: AppColors.inkSoft, onTap: _busy ? null : _quantizeSelected)),
           const SizedBox(width: 7),
           Expanded(child: _actionBtn(label: '人性化', icon: Icons.auto_fix_high_rounded, color: AppColors.inkSoft, onTap: _busy ? null : _humanizeSelected)),
+        ]),
+        const SizedBox(height: 7),
+        Row(children: [
+          Expanded(child: _actionBtn(label: '撤销', icon: Icons.undo_rounded, color: AppColors.inkSoft, onTap: _canUndo ? _undo : null)),
+          const SizedBox(width: 7),
+          Expanded(child: _actionBtn(label: '重做', icon: Icons.redo_rounded, color: AppColors.inkSoft, onTap: _canRedo ? _redo : null)),
         ]),
         if (_busy || _error != null) ...[
           const SizedBox(height: 9),

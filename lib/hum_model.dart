@@ -365,38 +365,10 @@ class HumModelEngine {
       }
       streams = merged;
     }
-    // 设备端采样与桌面不完全一致时，模型偶发只写 1 条轨（或正文轨号漂移导致剩余轨为空）。
-    // 这里做确定性的兜底拆分：把音符最多的那条按音高拆成低/高两段，保证用户选的 2/3/4 条伴奏都出现。
-    const splitPool = <String>['bass_finger', 'piano', 'guitar_steel', 'epiano', 'pad', 'strings', 'double_bass'];
-    var guardSplit = 0;
-    while (streams.length < desired && guardSplit < 4) {
-      guardSplit++;
-      var bi = 0;
-      for (var i = 1; i < streams.length; i++) {
-        if ((streams[i]['events'] as List).length > (streams[bi]['events'] as List).length) bi = i;
-      }
-      final src = streams[bi];
-      final evs = src['events'] as List<Map<String, int>>;
-      if (evs.length < 2) break;
-      final sorted = List<Map<String, int>>.from(evs)..sort((a, b) => a['pitch']!.compareTo(b['pitch']!));
-      final mid = sorted.length ~/ 2;
-      final low = sorted.sublist(0, mid);
-      final high = sorted.sublist(mid);
-      final used = streams.map((s) => s['inst'] as String).toSet();
-      final avgLow = low.fold<int>(0, (a, e) => a + e['pitch']!) / low.length;
-      String pick(bool wantBass) {
-        final ordered = wantBass ? const ['bass_finger', 'double_bass', 'bass_synth', ...splitPool] : splitPool;
-        for (final id in ordered) {
-          if (!instrumentIds.contains(id)) continue;
-          final cid = composerInstrumentOf(id).id;
-          if (!used.contains(cid)) return cid;
-        }
-        return wantBass ? 'bass_finger' : 'piano';
-      }
-      final lowInst = pick(avgLow < 55);
-      final highInst = pick(false);
-      streams[bi] = <String, dynamic>{'events': high, 'inst': highInst};
-      streams.add(<String, dynamic>{'events': low, 'inst': lowInst});
+    // 模型只出了部分轨（偶发只写 1 条，或正文轨号漂移导致剩余轨为空）时，
+    // 用规则基线引擎补齐缺失声部，得到真正的多声部编配，而不是把一条轨按音高拆成假多轨。
+    if (streams.length < desired) {
+      _fillMissingStreamsWithRule(streams, desired, melody, bpm, styleId, moodId);
     }
     var added = 0;
     for (final st in streams) {
@@ -481,6 +453,88 @@ class HumModelEngine {
       tracks: summaries,
       modelVersion: modelVersion,
     );
+  }
+
+  /// 模型只生成部分伴奏轨时，用规则基线引擎补齐缺失声部。
+  ///
+  /// 策略：保留模型已有轨（模型优先），缺失轨从规则基线的和声/低音/琶音/鼓组里
+  /// 按「乐器去重」顺序补齐，得到真正的多声部编配；规则基线不可用或仍不足时，
+  /// 再退回按音高拆分（保底，避免只剩 1 条伴奏轨）。
+  static void _fillMissingStreamsWithRule(
+    List<Map<String, dynamic>> streams,
+    int desired,
+    List<ScoreNote> melody,
+    double bpm,
+    String styleId,
+    String moodId,
+  ) {
+    try {
+      final rule = HumComposerEngine.arrange(notes: melody, bpm: bpm, styleId: styleId, moodId: moodId);
+      final ruleTracks = (rule.project['tracks'] as List? ?? const <dynamic>[])
+          .skip(1) // 跳过规则基线的主旋律轨（模型已保留自己的主旋律）
+          .whereType<Map<String, dynamic>>()
+          .toList();
+      final used = <String>{for (final s in streams) s['inst'] as String};
+      for (final rt in ruleTracks) {
+        if (streams.length >= desired) break;
+        final rawInst = rt['instrument']?.toString() ?? '';
+        final inst = composerInstrumentOf(instrumentIds.contains(rawInst) ? rawInst : 'piano').id;
+        if (used.contains(inst)) continue; // 与模型已有轨乐器重复则跳过
+        final notes = (rt['notes'] as List? ?? const <dynamic>[]).whereType<Map<String, dynamic>>().toList();
+        if (notes.isEmpty) continue;
+        final evs = <Map<String, int>>[];
+        for (final n in notes) {
+          final start = (n['start'] as num?)?.toDouble() ?? 0.0;
+          final dur = (n['dur'] as num?)?.toDouble() ?? 0.0;
+          final pitch = (n['pitch'] as num?)?.toInt() ?? 60;
+          final vel = (n['vel'] as num?)?.toDouble() ?? 0.8;
+          if (dur < 0.06) continue;
+          evs.add(<String, int>{
+            'step': math.max(0, (start * 4.0).round()),
+            'dur': math.max(1, math.min(64, (dur * 4.0).round())),
+            'pitch': pitch.clamp(24, 108),
+            'vel': math.max(1, math.min(8, (vel * 8.0).round())),
+          });
+        }
+        if (evs.isEmpty) continue;
+        streams.add(<String, dynamic>{'events': evs, 'inst': inst});
+        used.add(inst);
+      }
+    } catch (_) {
+      // 规则基线不可用：交给下方的拆轨保底处理。
+    }
+
+    // 规则基线仍不足时，退回按音高拆分（保底，避免只剩 1 条伴奏轨）。
+    const splitPool = <String>['bass_finger', 'piano', 'guitar_steel', 'epiano', 'pad', 'strings', 'double_bass'];
+    var guardSplit = 0;
+    while (streams.length < desired && guardSplit < 4) {
+      guardSplit++;
+      var bi = 0;
+      for (var i = 1; i < streams.length; i++) {
+        if ((streams[i]['events'] as List).length > (streams[bi]['events'] as List).length) bi = i;
+      }
+      final evs = streams[bi]['events'] as List<Map<String, int>>;
+      if (evs.length < 2) break;
+      final sorted = List<Map<String, int>>.from(evs)..sort((a, b) => a['pitch']!.compareTo(b['pitch']!));
+      final mid = sorted.length ~/ 2;
+      final low = sorted.sublist(0, mid);
+      final high = sorted.sublist(mid);
+      final used = streams.map((s) => s['inst'] as String).toSet();
+      final avgLow = low.fold<int>(0, (a, e) => a + e['pitch']!) / low.length;
+      String pick(bool wantBass) {
+        final ordered = wantBass ? const ['bass_finger', 'double_bass', 'bass_synth', ...splitPool] : splitPool;
+        for (final id in ordered) {
+          if (!instrumentIds.contains(id)) continue;
+          final cid = composerInstrumentOf(id).id;
+          if (!used.contains(cid)) return cid;
+        }
+        return wantBass ? 'bass_finger' : 'piano';
+      }
+      final lowInst = pick(avgLow < 55);
+      final highInst = pick(false);
+      streams[bi] = <String, dynamic>{'events': high, 'inst': highInst};
+      streams.add(<String, dynamic>{'events': low, 'inst': lowInst});
+    }
   }
 
   static Map<String, dynamic> _makeTrack(
