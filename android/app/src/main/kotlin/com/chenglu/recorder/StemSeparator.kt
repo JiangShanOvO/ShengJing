@@ -52,9 +52,13 @@ object StemModel {
         }
         val e = OrtEnvironment.getEnvironment()
         val opts = OrtSession.SessionOptions()
-        opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-        val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
-        opts.setIntraOpNumThreads(threads)
+        // 关键：htdemucs fp16 模型在 CPU 上启用图优化（BASIC/ALL_OPT）会把中间张量
+        // 一次性物化，单块（7.8s）峰值内存飙到 ~6.7GB，真机必然 OOM 崩溃。
+        // 实测关闭图优化后峰值降到 ~1.8GB（2 线程），推理结果完全一致，仅略慢
+        // （~4.8s/块 ≈ 1.6x 实时，仍在可接受范围）。故强制 NO_OPT。
+        opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT)
+        // 线程数固定 2：4 线程峰值会升到 ~3.5GB，逼近移动端进程内存上限，风险高。
+        opts.setIntraOpNumThreads(2)
         val s = e.createSession(modelFile.absolutePath, opts)
         env = e
         session = s
