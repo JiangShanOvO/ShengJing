@@ -29,6 +29,7 @@ class AppDest {
   static int comping = 11;
   static int metronome = 12;
   static int humComposer = 13;
+  static int stem = 14;
 }
 
 class HomeScreen extends StatefulWidget {
@@ -266,6 +267,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       accentSoft: const Color(0xFFEFEAFF),
                       tag: 'COMP',
                       onTapWithRect: (rect, point) => _go(AppDest.comping, rect),
+                    ),
+                    _ToolTile(
+                      title: '音源分离',
+                      subtitle: '一首歌拆鼓 / 贝斯 / 其他 / 人声',
+                      icon: Icons.account_tree_rounded,
+                      accent: const Color(0xFF5B55C9),
+                      accentSoft: const Color(0xFFECE9FF),
+                      tag: 'STEM',
+                      onTapWithRect: (rect, point) => _go(AppDest.stem, rect),
                     ),
                   ],
                 ),

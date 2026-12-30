@@ -368,6 +368,49 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        // 音源分离（HTDemucs 4-stem ONNX）：选文件 → 后台分离 → 4 条 stem WAV
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "chenglu/stem").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "stemJobStart" -> {
+                    try {
+                        result.success(StemJobs.start(applicationContext, call.arguments as? Map<String, Any?> ?: emptyMap()))
+                    } catch (t: Throwable) {
+                        result.success(mapOf("ok" to false, "error" to (t.message ?: "启动失败")))
+                    }
+                }
+                "stemJobStatus" -> {
+                    val jobId = call.argument<String>("jobId") ?: ""
+                    try {
+                        result.success(if (jobId.isEmpty()) mapOf("ok" to false, "error" to "缺少 jobId") else StemJobs.status(jobId))
+                    } catch (t: Throwable) {
+                        result.success(mapOf("ok" to false, "error" to (t.message ?: "查询失败")))
+                    }
+                }
+                "stemJobActive" -> {
+                    try { result.success(StemJobs.activeStatus() ?: mapOf("ok" to true, "state" to "idle")) }
+                    catch (t: Throwable) { result.success(mapOf("ok" to false, "error" to (t.message ?: "查询失败"))) }
+                }
+                "stemJobCancel" -> {
+                    val jobId = call.argument<String>("jobId") ?: ""
+                    try { result.success(StemJobs.cancel(jobId)) }
+                    catch (t: Throwable) { result.success(mapOf("ok" to false, "error" to (t.message ?: "取消失败"))) }
+                }
+                "stemJobDismiss" -> {
+                    val jobId = call.argument<String>("jobId") ?: ""
+                    try { result.success(StemJobs.dismiss(jobId)) }
+                    catch (t: Throwable) { result.success(mapOf("ok" to false, "error" to (t.message ?: "清理失败"))) }
+                }
+                "stemLastResult" -> {
+                    try {
+                        result.success(StemJobs.restoreLastResult(applicationContext) ?: mapOf("ok" to true, "state" to "idle"))
+                    } catch (t: Throwable) {
+                        result.success(mapOf("ok" to false, "error" to (t.message ?: "查询失败")))
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         // 关于页：打开 GitHub 仓库 / 开源协议等外部链接
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "chenglu/about").setMethodCallHandler { call, result ->
             when (call.method) {

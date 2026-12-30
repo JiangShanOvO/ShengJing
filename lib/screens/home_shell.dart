@@ -30,6 +30,7 @@ import 'transcriber_screen.dart';
 import 'hum_composer_screen.dart';
 import 'comping_screen.dart';
 import 'metronome_screen.dart';
+import 'stem_screen.dart';
 
 class HomeShell extends StatefulWidget {
   final RecorderController controller;
@@ -126,6 +127,8 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       w = MetronomeScreen(active: _dest == AppDest.metronome);
     } else if (i == AppDest.humComposer) {
       w = HumComposerScreen(active: _dest == AppDest.humComposer, onNavigate: _navigate);
+    } else if (i == AppDest.stem) {
+      w = StemScreen(active: _dest == AppDest.stem, onGoMultiTrack: () => _navigate(AppDest.multiProcess));
     } else {
       w = const SizedBox.shrink();
     }
@@ -574,6 +577,7 @@ class _LandscapeRail extends StatelessWidget {
     _DrawerEntry(AppDest.comping, '拼接', Icons.call_split_rounded),
     _DrawerEntry(AppDest.metronome, '节拍', Icons.timer_outlined),
     _DrawerEntry(AppDest.humComposer, '哼作', Icons.record_voice_over_rounded),
+    _DrawerEntry(AppDest.stem, '音源分离', Icons.call_split_rounded),
   ];
 
   @override
@@ -843,6 +847,7 @@ class _AppDrawer extends StatelessWidget {
     _DrawerEntry(AppDest.comping, '拼接台', Icons.call_split_rounded),
     _DrawerEntry(AppDest.metronome, '节拍器', Icons.timer_outlined),
     _DrawerEntry(AppDest.humComposer, '哼作', Icons.record_voice_over_rounded),
+    _DrawerEntry(AppDest.stem, '音源分离', Icons.call_split_rounded),
   ];
 
   @override
