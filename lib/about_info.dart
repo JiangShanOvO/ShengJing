@@ -3,7 +3,7 @@
 class AboutInfo {
   static const String appName = '声镜';
   static const String appNameEn = 'ShengJing';
-  static const String version = '0.2.1';
+  static const String version = '0.2.2';
   static const String tagline = '本地离线专业音频工作台';
   static const String taglineEn = 'Local-first offline audio workstation';
 

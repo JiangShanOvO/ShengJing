@@ -1007,16 +1007,6 @@ internal class AnalysisRun(
             if (flatness < 0.35) s += 6
             s.coerceIn(0.0, 100.0)
         }
-        val overallScore = run {
-            val vals = ArrayList<Double>()
-            vals.add(recScore * 0.30)
-            if (!stabilityScore.isNaN()) vals.add(stabilityScore * 0.20) else vals.add(10.0)
-            if (!closureScore.isNaN()) vals.add(closureScore * 0.15) else vals.add(10.0)
-            vals.add(brightnessScore * 0.15)
-            vals.add(resonanceScore * 0.20)
-            vals.sum().coerceIn(0.0, 100.0)
-        }
-
         // ---------------- 警告 ----------------
         if (rate < 32000) warnings.add("采样率低于 48 kHz（${rate / 1000.0} kHz），8–16 kHz 空气感频段不完整")
         if (input.name.lowercase(Locale.US).substringAfterLast('.', "") in listOf("mp3", "m4a", "aac", "ogg", "opus")) {
@@ -1121,7 +1111,6 @@ internal class AnalysisRun(
         b.add("closureScore", G6, "闭合度评分", "分", closureScore.takeIf { !it.isNaN() }, 0, "0–100（启发式）", "由 HNR、CPP 与气声帧占比估计的声门闭合/靠拢程度评分")
         b.add("brightnessScore", G6, "亮度评分", "分", brightnessScore, 0, "0–100（启发式）", "以频谱重心 2 kHz、2–4 kHz 占比与谱斜率 -8 dB/oct 为居中参考的启发式亮度评分，不是“越好越高”的审美评分")
         b.add("resonanceScore", G6, "共鸣评分", "分", resonanceScore, 0, "0–100（启发式）", "综合歌手共振峰占比、是否稳定检出 F3、频谱平坦度的启发式评分")
-        b.add("overallScore", G6, "综合评分", "分", overallScore, 0, "0–100（启发式）", "录音质量 30% + 稳定性 20% + 闭合度 15% + 亮度 15% + 共鸣 20%；仅用于同一批素材横向比较")
 
         val metrics = b.items.map { it.toMap() }
 
@@ -1146,7 +1135,7 @@ internal class AnalysisRun(
             hammarbergDb = hammarbergDb, nasalityDb = nasalityDb, balanceDb = balanceDb,
             brightnessScore = brightnessScore, resonanceScore = resonanceScore,
             stabilityScore = stabilityScore, closureScore = closureScore,
-            recScore = recScore, overallScore = overallScore,
+            recScore = recScore,
             genderHint = input.gender,
         )
 
@@ -1156,7 +1145,6 @@ internal class AnalysisRun(
             "closure" to closureScore.takeIf { !it.isNaN() },
             "brightness" to brightnessScore,
             "resonance" to resonanceScore,
-            "overall" to overallScore,
         )
 
         return mapOf(
@@ -1229,7 +1217,7 @@ internal class AnalysisRun(
         singerPct: Double, airPct: Double, alphaRatioDb: Double,
         hammarbergDb: Double, nasalityDb: Double, balanceDb: Double,
         brightnessScore: Double, resonanceScore: Double,
-        stabilityScore: Double, closureScore: Double, recScore: Double, overallScore: Double,
+        stabilityScore: Double, closureScore: Double, recScore: Double,
         genderHint: String?,
     ): Map<String, Any?> {
         fun ok(v: Double?): Boolean = v != null && !v.isNaN() && !v.isInfinite()
@@ -1292,7 +1280,7 @@ internal class AnalysisRun(
             ageConf = null
             ageBasisStr = "年龄感以人工选择的男/女发声基线为参照；请先选择性别后再估算"
             timbreLabel = "未选择性别 · 不估算"
-            timbreDesc = "声线类型（音色）以人工选择的男/女发声基线为参照，未选择性别时不生成；下方暗亮、气声等客观声学项仍可查看。"
+            timbreDesc = "声线类型（音色）以人工选择的男/女发声基线为参照，未选择性别时不生成（仅娱乐参考）；下方暗亮、气声等客观声学项仍可查看。"
         } else {
             // 1) 衰老/粗糙线索仅做辅助，且设置较高门槛
             var agingCues = 0.0
@@ -1335,6 +1323,7 @@ internal class AnalysisRun(
                     "少年音" to fitType(205.0, 14.8, 3.0, 1.0),
                     "青年音" to fitType(140.0, 16.2, 3.0, 1.1),
                     "青叔音" to fitType(108.0, 17.3, 2.8, 1.0),
+                    "大叔音" to fitType(88.0, 18.0, 2.8, 1.0),
                 )
                 chosen = fits.minByOrNull { it.value }?.key ?: "青年音"
                 // 硬约束：正太音必须同时满足高音与短声道；避免把成年男声高音/假声误判成正太
@@ -1347,13 +1336,14 @@ internal class AnalysisRun(
                 }
                 // 老年音必须同时有强衰老线索与偏长声道；年轻但沙哑/气声不判老
                 if (agingCues >= 5.0 && vtlKnown && vtlValue >= 16.6) chosen = "老年音"
-                typeBasis.add("男声锚点：正太≈265Hz/12.8cm · 少年≈205Hz/14.8cm · 青年≈140Hz/16.2cm · 青叔≈108Hz/17.3cm")
+                typeBasis.add("男声锚点：正太≈265Hz/12.8cm · 少年≈205Hz/14.8cm · 青年≈140Hz/16.2cm · 青叔≈108Hz/17.3cm · 大叔≈88Hz/18.0cm")
             } else {
                 val fits = linkedMapOf(
                     "萝莉音" to fitType(300.0, 12.3, 3.4, 1.0),
                     "少女音" to fitType(245.0, 13.6, 3.0, 1.0),
                     "少御音" to fitType(205.0, 14.6, 2.3, 0.9),
                     "御姐音" to fitType(175.0, 15.2, 2.2, 0.9),
+                    "女王音" to fitType(152.0, 15.6, 2.4, 0.9),
                 )
                 chosen = fits.minByOrNull { it.value }?.key ?: "少御音"
                 if (f0 != null && vtlKnown && f0 >= 290.0 && vtlValue <= 12.8) chosen = "萝莉音"
@@ -1362,7 +1352,7 @@ internal class AnalysisRun(
                 }
                 if (chosen == "少女音" && vtlKnown && vtlValue >= 15.0 && (f0 == null || f0 < 235.0)) chosen = "少御音"
                 if (agingCues >= 5.0 && vtlKnown && vtlValue >= 14.8) chosen = "老年音"
-                typeBasis.add("女声锚点：萝莉≈300Hz/12.3cm · 少女≈245Hz/13.6cm · 少御≈205Hz/14.6cm · 御姐≈175Hz/15.2cm")
+                typeBasis.add("女声锚点：萝莉≈300Hz/12.3cm · 少女≈245Hz/13.6cm · 少御≈205Hz/14.6cm · 御姐≈175Hz/15.2cm · 女王≈152Hz/15.6cm")
             }
 
             val ageMap: Map<String, Pair<String, String>> = if (isMale) mapOf(
@@ -1370,12 +1360,14 @@ internal class AnalysisRun(
                 "少年音" to Pair("少年声感", "约 13–19 岁"),
                 "青年音" to Pair("青年声感", "约 18–30 岁"),
                 "青叔音" to Pair("青叔 / 轻熟男声感", "约 30–45 岁"),
+                "大叔音" to Pair("大叔 / 成熟男声感", "约 40–55 岁"),
                 "老年音" to Pair("老年声感", "约 55–75 岁"),
             ) else mapOf(
                 "萝莉音" to Pair("儿童 / 萝莉声感", "约 8–14 岁"),
                 "少女音" to Pair("少女声感", "约 13–20 岁"),
                 "少御音" to Pair("少御 / 轻熟声感", "约 20–28 岁"),
                 "御姐音" to Pair("御姐 / 成熟声感", "约 25–35 岁"),
+                "女王音" to Pair("女王 / 强气场声感", "约 30–42 岁"),
                 "老年音" to Pair("老年声感", "约 55–75 岁"),
             )
             val mapped = ageMap[chosen] ?: (if (isMale) Pair("青年声感", "约 18–30 岁") else Pair("少御 / 轻熟声感", "约 20–28 岁"))
@@ -1391,14 +1383,14 @@ internal class AnalysisRun(
             if (!vtlKnown) basis.add("共振峰不足，声道长度缺失，结论参考度下降")
             if (f0 != null && f0 > 230.0) basis.add("高 F0 可能影响共振峰提取可靠性")
             ageBasisStr = basis.joinToString(" · ") +
-                "；年龄范围由声线类型映射，仅作声感宽段粗估（成年后声学年龄差异有限，不代表真实生理年龄）"
+                "；年龄范围由声线类型映射，仅作声感宽段粗估（仅娱乐参考，不代表真实生理年龄）"
 
             timbreLabel = chosen
             timbreDesc = "声线类型按人工选填${genderLabel}声基线，由 F0（${f0?.roundToInt() ?: "—"} Hz）与声道长度（${if (vtlKnown) f1d(vtlValue) + " cm" else "—"}）为主判定；${typeBasis.lastOrNull() ?: ""}。亮度：$brightWord；厚度：由声道尺度与低中频平衡综合判断；气流：${when {
                 (breathy != null && breathy >= 35) || (h1h2 != null && h1h2 >= 10) -> "偏气声"
                 (hnr != null && hnr < 12) || (cpp != null && cpp < 0.6) -> "略带沙哑"
                 else -> "干净"
-            }}。声线类型属于配音/声乐的风格分类，不等同真实年龄；扰动/气声仅作弱辅助，不会单独把年轻声线判成老年。"
+            }}。声线类型属于配音/声乐的风格分类（仅娱乐参考），不等同真实年龄；扰动/气声仅作弱辅助，不会单独把年轻声线判成老年。"
         }
 
         val f1Heavy = if (isFemale) 850.0 else 700.0
@@ -1486,9 +1478,9 @@ internal class AnalysisRun(
             r1(brightScore), r1(foldScore), r1(coarseScore), r1(breathScore), r1(frontScore), r1(stabilityVal),
         )
         val summary = if (genderChoice == null) {
-            "综合声学印象：共鸣以$cavityLabel，位置$placementShort；声带厚薄${foldLabel}、线条$coarseLabel、明暗$brightLabel、气声${breathLabel}。未选择性别，因此未估算年龄感与音色标签；选择男/女后会按对应发声基线补充。以上均为声学线索的启发式估计，受发声状态、内容、录音设备与有损编码影响，不是身份、医学或真实年龄判定。"
+            "综合声学印象（仅娱乐参考）：共鸣以$cavityLabel，位置$placementShort；声带厚薄${foldLabel}、线条$coarseLabel、明暗$brightLabel、气声${breathLabel}。未选择性别，因此未估算年龄感与音色标签；选择男/女后会按对应发声基线补充。以上均为声学线索的启发式估计，受发声状态、内容、录音设备与有损编码影响，不是身份、医学或真实年龄判定。"
         } else {
-            "综合声学印象（按人工选填${genderLabel}声基线）：声线类型「${timbreLabel}」，质感${brightWord}、${bodyWord}、${breathWord}；共鸣以$cavityLabel，位置$placementShort；声带厚薄${foldLabel}、线条$coarseLabel、明暗$brightLabel。声线类型与年龄均由 F0 与声道长度（F1–F4 共振峰）为主判定，扰动/气声只作弱辅助；「$ageLabel」仅为声感宽段粗估（成年后声学年龄差异有限，不代表真实年龄）。以上均为声学线索的启发式估计，受发声状态、内容、录音设备与有损编码影响，不是身份、医学或真实年龄判定。"
+            "综合声学印象（仅娱乐参考，按人工选填${genderLabel}声基线）：声线类型「${timbreLabel}」（仅娱乐参考），质感${brightWord}、${bodyWord}、${breathWord}；共鸣以$cavityLabel，位置$placementShort；声带厚薄${foldLabel}、线条$coarseLabel、明暗$brightLabel。声线类型与年龄均由 F0 与声道长度（F1–F4 共振峰）为主判定，扰动/气声只作弱辅助；「$ageLabel」仅为声感宽段粗估（仅娱乐参考，不代表真实年龄）。以上均为声学线索的启发式估计，受发声状态、内容、录音设备与有损编码影响，不是身份、医学或真实年龄判定。"
         }
 
         return mapOf(
@@ -1503,8 +1495,8 @@ internal class AnalysisRun(
             "breathiness" to mapOf("label" to breathLabel, "desc" to breathDesc),
             "radar" to mapOf("labels" to listOf("明亮", "厚度", "粗度", "气声", "前靠", "稳定"), "values" to radarValues),
             "summary" to summary,
-            "scoresUsed" to mapOf("recording" to recScore, "overall" to overallScore, "closure" to if (ok(closureScore)) closureScore else null, "resonance" to resonanceScore),
-            "disclaimer" to "性别为人工选填项，未选择时不估算年龄感与音色标签；声线类型（男：正太/少年/青年/青叔/老年音；女：萝莉/少女/少御/御姐/老年音）是风格与声感分类，不等同真实年龄；年龄范围由声线类型映射，仅作宽段声感粗估，不能据此确定真实年龄；其余画像项为基于 81 项声学指标的启发式估计，不是医学诊断、身份鉴定或真实年龄判断；有损音频、短音频、高 F0 与噪声环境会降低估计可靠性。",
+            "scoresUsed" to mapOf("recording" to recScore, "closure" to if (ok(closureScore)) closureScore else null, "resonance" to resonanceScore),
+            "disclaimer" to "性别为人工选填项，未选择时不估算年龄感与音色标签；声线类型（男：正太/少年/青年/青叔/大叔/老年音；女：萝莉/少女/少御/御姐/女王/老年音）是风格与声感分类，不等同真实年龄；年龄范围由声线类型映射，仅作宽段声感粗估，不能据此确定真实年龄；声音画像、声线类型与年龄感均仅供娱乐参考，其余画像项为基于 81 项声学指标的启发式估计，不是医学诊断、身份鉴定或真实年龄判断；有损音频、短音频、高 F0 与噪声环境会降低估计可靠性。",
         )
     }
 

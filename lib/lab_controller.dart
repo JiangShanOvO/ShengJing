@@ -224,6 +224,22 @@ class LabController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 重命名待转换文件（仅改显示名与输出文件名前缀，不改动源文件）。
+  void renameConvertItem(int index, String newName) {
+    if (convertBusy) return;
+    final queue = convertQueue;
+    if (index < 0 || index >= queue.length) return;
+    final clean = newName.trim();
+    if (clean.isEmpty) return;
+    final old = queue[index];
+    final ext = old.ext;
+    final lower = clean.toLowerCase();
+    final withExt = ext.isEmpty || lower.endsWith('.$ext') ? clean : '$clean.$ext';
+    queue[index] = old.copyWithName(withExt);
+    convertError = null;
+    notifyListeners();
+  }
+
   void clearConvertQueue() {
     if (convertBusy) return;
     convertQueue.clear();

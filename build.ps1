@@ -1,6 +1,6 @@
 param(
-  [string]$BuildName = '0.2.1',
-  [int]$BuildNumber = 25
+  [string]$BuildName = '0.2.2',
+  [int]$BuildNumber = 26
 )
 $ErrorActionPreference = 'Stop'
 $flutter = 'D:\flutter\bin\flutter.bat'

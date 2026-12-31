@@ -189,15 +189,15 @@ object AnalysisPdf {
             y += 8f
 
             // 0. 声音画像与单文件时序
-            sectionTitle("1. 声音画像（性别由人工选填）", "性别为人工选填项，不做自动性别推断；未选择时不估算年龄感与音色标签。年龄感仅为宽年龄段粗估（成年后 20–50 岁声学差异有限，不能据此确定真实年龄）。其余腔体/位置/声带厚薄/粗细/暗亮/气声由 F0、共振峰、频谱倾斜等声学指标启发式估算；非医学、身份或真实年龄判定。")
+            sectionTitle("1. 声音画像（性别由人工选填，仅娱乐参考）", "性别为人工选填项，不做自动性别推断；未选择时不估算年龄感与音色标签。声线类型、年龄感与声音画像均为启发式估算，仅娱乐参考，不能据此确定真实年龄；其余腔体/位置/声带厚薄/粗细/暗亮/气声由 F0、共振峰、频谱倾斜等声学指标启发式估算；非医学、身份或真实年龄判定。")
             drawVoiceProfiles(files)
             y += 8f
-            sectionTitle("2. 波形与时序特征（单文件）", "每个文件依次展示归一化波形包络、F0–F4 轨迹（对数频率 50–5000 Hz）与 H1-H2 / H1-A1 / H1-A3 轨迹（dB，越接近 0 表示该谐波相对越强）。")
+            sectionTitle("2. 波形与时序特征（单文件，一线一图）", "每个文件依次展示归一化波形包络；F0、F1、F2、F3、F4 各自独立成图（对数频率 50–5000 Hz）；H1-H2、H1-A1、H1-A3 各自独立成图（dB，越接近 0 表示该谐波相对越强）。")
             drawFileSeries(files)
             y += 8f
 
             // 2. LTAS
-            sectionTitle("3. 长期平均频谱 LTAS 对比", "横轴对数频率 40 Hz–16 kHz；纵轴相对声级（各文件峰值归一化 0 dB）。曲线越靠上代表该频段能量越强。")
+            sectionTitle("3. 长期平均频谱 LTAS（每个文件单独一图）", "横轴对数频率 40 Hz–16 kHz；纵轴相对声级（各文件峰值归一化 0 dB）。每个文件一条曲线、单独成图，曲线越靠上代表该频段能量越强。")
             drawLtasChart(files)
             y += 8f
 
@@ -207,7 +207,7 @@ object AnalysisPdf {
             y += 8f
 
             // 5. 雷达评分
-            sectionTitle("5. 五维启发式评分对比", "稳定性 / 闭合度 / 亮度 / 共鸣 / 录音质量 / 综合，均为 0–100 的启发式分数，仅用于同一批素材横向比较。")
+            sectionTitle("5. 五维启发式评分对比", "稳定性 / 闭合度 / 亮度 / 共鸣 / 录音质量，均为 0–100 的启发式分数，仅用于同一批素材横向比较，不是声线音色评分。")
             drawRadarChart(files)
             y += 8f
 
@@ -248,7 +248,8 @@ object AnalysisPdf {
                     "本报告全部指标由声镜在本机离线计算，基于 10 ms 帧移短时分析、自相关基频、LPC 共振峰与 K 计权响度近似等信号处理方法，不是临床嗓音评估或认证声学计量。",
                     "有损格式（MP3 / AAC / OGG）的高频与噪声类指标包含编码器影响；多声道源会下混为单声道分析。",
                     "F0 中位数高于约 230 Hz 时，F2 / F3 / F4 与声道长度估计可靠性下降，仅供参考。",
-                    "评分是启发式打分，用于同一批录音之间的横向比较；“亮度评分”不是越高越好，应结合内容与听感判断。",
+                    "评分是启发式打分，用于同一批录音之间的横向比较，不是声线音色评分；“亮度评分”不是越高越好，应结合内容与听感判断。",
+                    "声线类型、年龄感与声音画像均为启发式估算，仅娱乐参考，不代表真实年龄、身份或医学结论。",
                 )
             )
         }
@@ -399,12 +400,11 @@ object AnalysisPdf {
                     val cx = MARGIN + col * (cardW + gap)
                     val top = y
                     drawRounded(cx, top, cardW, cardH, sky50, sky150, 10f)
-                    val score = f.optJSONObject("scores")?.optDouble("overall", Double.NaN) ?: Double.NaN
                     val barColor = FILE_COLORS[idx % FILE_COLORS.size]
                     val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = barColor }
                     canvas.drawRoundRect(RectF(cx, top, cx + 4f, top + cardH), 2f, 2f, bar)
                     val name = f.optString("name", "音频 ${idx + 1}")
-                    drawWrapped(name, cx + 11f, top + 9f, cardW - (if (score.isNaN()) 14f else 66f), 8.8f, ink, bold = true, lineH = 11f, maxLines = 2)
+                    drawWrapped(name, cx + 11f, top + 9f, cardW - 14f, 8.8f, ink, bold = true, lineH = 11f, maxLines = 2)
                     val fmt = f.optString("format", "")
                     val dur = f.optDouble("durationSec", 0.0)
                     val rate = f.optDouble("sampleRate", 0.0) / 1000.0
@@ -415,10 +415,6 @@ object AnalysisPdf {
                     val snr = metricDisplay(f, "snrDb")
                     drawText("响度 $lufs   峰值 $peak   SNR $snr", cx + 11f, top + 52f, 7.0f, inkSoft)
                     drawText("时长 / 格式 / 采样率  ·  核心电平指标", cx + 11f, top + 65f, 6.4f, muted)
-                    if (!score.isNaN()) {
-                        drawText(formatScore(score), cx + cardW - 13f, top + 35f, 23f, scoreColor(score), bold = true, align = Paint.Align.RIGHT)
-                        drawText("综合评分", cx + cardW - 13f, top + 48f, 6.6f, muted, align = Paint.Align.RIGHT)
-                    }
                 }
                 y += cardH + gap
                 i += 2
@@ -529,8 +525,8 @@ object AnalysisPdf {
                 val ageRangeTxt = a.optString("range", "")
                 val age = if (ageRangeTxt.isNotBlank() && ageRangeTxt != "—") "$ageRangeTxt · $ageRaw" else ageRaw
                 val lines = ArrayList<String>()
-                lines.add("性别：$genderTxt  ·  年龄感：$age")
-                lines.add("音色：${profileText(p, "timbre")}  ·  发声腔体：${profileText(p, "cavity")}")
+                lines.add("性别：$genderTxt  ·  年龄感（仅娱乐参考）：$age")
+                lines.add("音色（仅娱乐参考）：${profileText(p, "timbre")}  ·  发声腔体：${profileText(p, "cavity")}")
                 lines.add("发声位置：${profileText(p, "placement")}  ·  声带厚薄：${profileText(p, "foldThickness")}")
                 lines.add("粗细：${profileText(p, "coarseness")}  ·  暗亮：${profileText(p, "brightness")}  ·  气声：${profileText(p, "breathiness")}")
                 val summary = p.optString("summary", "")
@@ -592,6 +588,10 @@ object AnalysisPdf {
                 ensure(18f)
                 drawText("本次分析未包含声音画像数据（旧数据或分析未完成时可能缺失）。", MARGIN + 4f, y + 10f, 8.2f, muted)
                 y += 16f
+            } else {
+                ensure(16f)
+                drawText("注：以上声线类型、年龄感与声音画像均为启发式估算，仅娱乐参考，不代表真实年龄或身份。", MARGIN + 4f, y + 8f, 7.4f, muted)
+                y += 14f
             }
         }
 
@@ -637,18 +637,32 @@ object AnalysisPdf {
             xMax: Double,
             yUnit: String,
         ) {
-            if (series.none { it.second.isNotEmpty() }) return
-            val chartH = 108f
-            ensure(chartH + 34f)
-            drawText(title, MARGIN, y + 9f, 8.5f, ink, bold = true)
-            var lx = MARGIN + 168f
-            for (i in names.indices) {
-                if (i >= series.size || series[i].second.isEmpty()) continue
-                val lp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colors.getOrElse(i) { blue }; strokeWidth = 2f }
-                canvas.drawLine(lx, y + 5.5f, lx + 10f, y + 5.5f, lp)
-                drawText(names[i], lx + 13f, y + 8.2f, 6.6f, inkSoft)
-                lx += 20f + names[i].length * 5.4f
+            // 导出 PDF 时一条曲线一张图，避免多条曲线叠在一起难以辨认
+            for (i in series.indices) {
+                val (tArr, vArr) = series[i]
+                if (vArr.isEmpty()) continue
+                drawSingleSeriesChart(
+                    title, names.getOrElse(i) { "" }, tArr, vArr,
+                    colors.getOrElse(i) { blue }, yMin, yMax, logY, xMax, yUnit,
+                )
             }
+        }
+
+        private fun drawSingleSeriesChart(
+            title: String,
+            name: String,
+            tArr: DoubleArray,
+            vArr: DoubleArray,
+            color: Int,
+            yMin: Double,
+            yMax: Double,
+            logY: Boolean,
+            xMax: Double,
+            yUnit: String,
+        ) {
+            val chartH = 84f
+            ensure(chartH + 30f)
+            drawText(if (name.isBlank()) title else "$title · $name", MARGIN, y + 9f, 8.5f, ink, bold = true)
             y += 12f
             val left = MARGIN + 30f
             val right = PAGE_W - MARGIN - 8f
@@ -665,7 +679,7 @@ object AnalysisPdf {
                 } else (v - safeMin) / (safeMax - safeMin)
                 return (bottom - ratio * (bottom - top)).toFloat()
             }
-            val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = line; strokeWidth = 0.5f }
+            val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = line; strokeWidth = 0.5f }
             for (k in 0..2) {
                 val ratio = k / 2.0
                 val v = if (logY) safeMin * (safeMax / safeMin).pow(ratio) else safeMin + (safeMax - safeMin) * ratio
@@ -675,10 +689,8 @@ object AnalysisPdf {
                 drawText(lab, left - 4f, gy + 2.2f, 6.2f, muted, align = Paint.Align.RIGHT)
             }
             val safeX = if (xMax > 0.001) xMax else 1.0
-            for (i in series.indices) {
-                val (tArr, vArr) = series[i]
-                val n = min(tArr.size, vArr.size)
-                if (n <= 0) continue
+            val n = min(tArr.size, vArr.size)
+            if (n > 0) {
                 val path = Path()
                 var started = false
                 for (j in 0 until n) {
@@ -690,7 +702,7 @@ object AnalysisPdf {
                     if (!started) { path.moveTo(x, py); started = true } else path.lineTo(x, py)
                 }
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = colors.getOrElse(i) { blue }
+                    this.color = color
                     style = Paint.Style.STROKE
                     strokeWidth = 1.25f
                     strokeJoin = Paint.Join.ROUND
@@ -726,7 +738,7 @@ object AnalysisPdf {
                 val duration = dblOr(f.optDouble("durationSec", Double.NaN), 0.0)
                 val xMax = max(duration, allT.maxOrNull() ?: 0.0)
                 drawSeriesLineChart(
-                    "F0–F4 随时间变化（对数频率）",
+                    "频率轨迹（对数频率）",
                     listOf("F0", "F1", "F2", "F3", "F4"),
                     listOf(
                         f0T to f0, f1T to f1, f2T to f2, f3T to f3, f4T to f4,
@@ -743,7 +755,7 @@ object AnalysisPdf {
                     val yLo = Math.floor((lo - pad) / 5.0) * 5.0
                     val yHi = Math.ceil((hi + pad) / 5.0) * 5.0
                     drawSeriesLineChart(
-                        "H1-H2 / H1-A1 / H1-A3 随时间变化",
+                        "谐波差值随时间变化",
                         listOf("H1-H2", "H1-A1", "H1-A3"),
                         listOf(h12T to h12, h1a1T to h1a1, h1a3T to h1a3),
                         listOf(blue, orange, Color.rgb(18, 181, 165)),
@@ -757,47 +769,46 @@ object AnalysisPdf {
         private fun dblOr(v: Double, fallback: Double): Double = if (v.isFinite()) v else fallback
 
         private fun drawLtasChart(files: JSONArray) {
-            val chartH = 172f
-            val legendH = legendHeight(files.length())
-            ensure(chartH + legendH + 14f)
-            val boxLeft = MARGIN + 32f
-            val boxRight = PAGE_W - MARGIN - 6f
-            val boxTop = y + 4f
-            val boxBottom = y + chartH
-            drawChartFrame(boxLeft, boxTop, boxRight, boxBottom)
-
-            // 频率轴（对数 40–16000 Hz）
-            val fMin = 40.0
-            val fMax = 16000.0
-            val logMin = log10(fMin)
-            val logRange = log10(fMax) - logMin
-            fun fx(f: Double): Float = boxLeft + ((log10(f.coerceIn(fMin, fMax)) - logMin) / logRange * (boxRight - boxLeft)).toFloat()
-            // y 轴 -60..0 dB
-            fun fy(db: Double): Float = boxBottom - (((db.coerceIn(-60.0, 5.0) + 60.0) / 65.0) * (boxBottom - boxTop)).toFloat()
-            val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(230, 241, 249); strokeWidth = 0.6f }
-            val axis = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(170, 198, 220); strokeWidth = 0.7f }
-            for (db in listOf(0, -15, -30, -45, -60)) {
-                val yy = fy(db.toDouble())
-                canvas.drawLine(boxLeft, yy, boxRight, yy, grid)
-                drawText("$db", boxLeft - 4f, yy + 2.5f, 6.5f, muted, align = Paint.Align.RIGHT)
-            }
-            for (f in listOf(50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0, 16000.0)) {
-                val xx = fx(f)
-                canvas.drawLine(xx, boxTop, xx, boxBottom, grid)
-                val label = if (f >= 1000) "${(f / 1000).toInt()}k" else f.toInt().toString()
-                drawText(label, xx, boxBottom + 10f, 6.3f, muted, align = Paint.Align.CENTER)
-            }
-            canvas.drawLine(boxLeft, boxTop, boxLeft, boxBottom, axis)
-            canvas.drawLine(boxLeft, boxBottom, boxRight, boxBottom, axis)
-            drawText("dB", boxLeft - 28f, boxTop + 7f, 6.5f, muted)
-            drawText("Hz", boxRight - 4f, boxBottom + 10f, 6.3f, muted, align = Paint.Align.RIGHT)
-
+            // 每个文件单独一张 LTAS 图（一线一图）
             for (idx in 0 until files.length()) {
                 val f = files.getJSONObject(idx)
                 val hzArr = f.optJSONArray("ltasHz") ?: continue
                 val dbArr = f.optJSONArray("ltasDb") ?: continue
                 val n = min(hzArr.length(), dbArr.length())
                 if (n < 2) continue
+                val chartH = 132f
+                ensure(chartH + 34f)
+                val name = shorten(f.optString("name", "音频 ${idx + 1}"), 40)
+                drawText("${idx + 1}. $name · LTAS", MARGIN, y + 9f, 8.5f, ink, bold = true)
+                y += 12f
+                val boxLeft = MARGIN + 32f
+                val boxRight = PAGE_W - MARGIN - 6f
+                val boxTop = y + 4f
+                val boxBottom = y + chartH
+                drawChartFrame(boxLeft, boxTop, boxRight, boxBottom)
+                val fMin = 40.0
+                val fMax = 16000.0
+                val logMin = log10(fMin)
+                val logRange = log10(fMax) - logMin
+                fun fx(fq: Double): Float = boxLeft + ((log10(fq.coerceIn(fMin, fMax)) - logMin) / logRange * (boxRight - boxLeft)).toFloat()
+                fun fy(db: Double): Float = boxBottom - (((db.coerceIn(-60.0, 5.0) + 60.0) / 65.0) * (boxBottom - boxTop)).toFloat()
+                val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(230, 241, 249); strokeWidth = 0.6f }
+                val axis = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(170, 198, 220); strokeWidth = 0.7f }
+                for (db in listOf(0, -15, -30, -45, -60)) {
+                    val yy = fy(db.toDouble())
+                    canvas.drawLine(boxLeft, yy, boxRight, yy, grid)
+                    drawText("$db", boxLeft - 4f, yy + 2.5f, 6.5f, muted, align = Paint.Align.RIGHT)
+                }
+                for (fq in listOf(50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0, 16000.0)) {
+                    val xx = fx(fq)
+                    canvas.drawLine(xx, boxTop, xx, boxBottom, grid)
+                    val label = if (fq >= 1000) "${(fq / 1000).toInt()}k" else fq.toInt().toString()
+                    drawText(label, xx, boxBottom + 10f, 6.3f, muted, align = Paint.Align.CENTER)
+                }
+                canvas.drawLine(boxLeft, boxTop, boxLeft, boxBottom, axis)
+                canvas.drawLine(boxLeft, boxBottom, boxRight, boxBottom, axis)
+                drawText("dB", boxLeft - 28f, boxTop + 7f, 6.5f, muted)
+                drawText("Hz", boxRight - 4f, boxBottom + 10f, 6.3f, muted, align = Paint.Align.RIGHT)
                 val path = Path()
                 var started = false
                 for (k in 0 until n) {
@@ -816,10 +827,8 @@ object AnalysisPdf {
                     strokeCap = Paint.Cap.ROUND
                 }
                 canvas.drawPath(path, paint)
+                y = boxBottom + 16f
             }
-            y = boxBottom + 15f
-            y += drawLegend(files, y)
-            y += 4f
         }
 
         private fun drawChartFrame(left: Float, top: Float, right: Float, bottom: Float) {
@@ -891,8 +900,8 @@ object AnalysisPdf {
             val cx = MARGIN + CONTENT_W * 0.34f
             val cy = y + chartH * 0.5f + 2f
             val radius = min(chartH * 0.5f - 22f, 68f)
-            val keys = listOf("stability", "closure", "brightness", "resonance", "recording", "overall")
-            val axisLabels = listOf("稳定性", "闭合度", "亮度", "共鸣", "录音质量", "综合")
+            val keys = listOf("stability", "closure", "brightness", "resonance", "recording")
+            val axisLabels = listOf("稳定性", "闭合度", "亮度", "共鸣", "录音质量")
             val nAx = keys.size
             val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(214, 233, 247); strokeWidth = 0.6f }
             val axis = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(190, 216, 236); strokeWidth = 0.6f }

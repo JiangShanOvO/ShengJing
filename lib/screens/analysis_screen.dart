@@ -490,7 +490,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       children: [
         SectionHeader(
           title: '声音画像',
-          subtitle: '性别由人工选填（不做自动推断）；未选择时不估算年龄与音色。声线类型按男/女的 5 类声线划分，与年龄均以声道长度（F1–F4 共振峰）+ F0 为主判定，扰动/气声只作弱辅助；点击卡片查看依据',
+          subtitle: '性别由人工选填（不做自动推断）；未选择时不估算年龄与音色。声线类型按男/女的 6 类声线划分，与年龄均以声道长度（F1–F4 共振峰）+ F0 为主判定，扰动/气声只作弱辅助；点击卡片查看依据。所有声线类型与年龄结果仅娱乐参考',
           padding: EdgeInsets.fromLTRB(2, 4, 2, 8),
           trailing: Pill(text: '人工选填性别', bg: AppColors.orangeSoft, fg: AppColors.orangeDeep, fontSize: 9.6),
         ),
@@ -540,7 +540,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             Text(desc, style: TextStyle(fontSize: 13, color: AppColors.inkSoft, height: 1.65)),
             SizedBox(height: 12),
             NoticeBox(
-              text: '声音画像属于声学线索的启发式推断，不是医学诊断、身份判定或真实年龄结论；发声状态、内容、设备、有损编码与背景噪声都会影响结果。',
+              text: '声音画像、声线类型与年龄感属于声学线索的启发式推断，仅娱乐参考，不是医学诊断、身份判定或真实年龄结论；发声状态、内容、设备、有损编码与背景噪声都会影响结果。',
               tone: 'info',
               dense: true,
             ),
@@ -582,24 +582,17 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                 ),
                 const SizedBox(height: 3),
                 Text('${a.format} · ${_fmtDuration(a.durationSec)} · ${formatKhz(a.sampleRate)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 9.8, color: AppColors.muted)),
-                const SizedBox(height: 7),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(a.scores.overall.toStringAsFixed(0), style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: color, height: 1.0)),
-                    Padding(
-                      padding: EdgeInsets.only(left: 4, bottom: 3),
-                      child: Text('综合评分', style: TextStyle(fontSize: 9.5, color: AppColors.muted, fontWeight: FontWeight.w600)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 7),
+                const SizedBox(height: 13),
                 Expanded(
-                  child: Text(
-                    'F0 ${a.display('f0Median')} · 响度 ${a.display('lufsIntegrated')}\n峰值 ${a.display('peakDbfs')} · SNR ${a.display('snrDb')}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 10.2, color: AppColors.inkSoft, height: 1.5, fontFeatures: [FontFeature.tabularFigures()]),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text('F0 ${a.display('f0Median')}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: color, height: 1.15, fontFeatures: [FontFeature.tabularFigures()])),
+                      const SizedBox(height: 4),
+                      Text('响度 ${a.display('lufsIntegrated')} · 峰值 ${a.display('peakDbfs')}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.2, color: AppColors.inkSoft, height: 1.4, fontFeatures: [FontFeature.tabularFigures()])),
+                      Text('信噪比 SNR ${a.display('snrDb')}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.2, color: AppColors.inkSoft, height: 1.4, fontFeatures: [FontFeature.tabularFigures()])),
+                    ],
                   ),
                 ),
               ],
@@ -772,11 +765,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       ['亮度', 'brightness'],
       ['共鸣', 'resonance'],
       ['录音质量', 'recording'],
-      ['综合', 'overall'],
     ];
     return _chartCard(
       title: '五维评分对比',
-      subtitle: '稳定性 / 闭合度 / 亮度 / 共鸣 / 录音质量 / 综合，均为 0–100 的启发式分数，仅用于同一批素材横向比较，不是临床或审美定论。',
+      subtitle: '稳定性 / 闭合度 / 亮度 / 共鸣 / 录音质量，均为 0–100 的启发式分数，仅用于同一批素材横向比较，不是声线音色评分，也不是临床或审美定论。',
       trailing: Pill(text: '启发式', bg: AppColors.sky50, fg: AppColors.muted, fontSize: 9.5),
       child: Column(
         children: [
@@ -805,7 +797,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   Padding(
                     padding: const EdgeInsets.only(left: 14),
                     child: Text(
-                      '稳定 ${v(a.scores.stability)} · 闭合 ${v(a.scores.closure)} · 亮度 ${v(a.scores.brightness)} · 共鸣 ${v(a.scores.resonance)} · 录音 ${v(a.scores.recording)} · 综合 ${v(a.scores.overall)}',
+                      '稳定 ${v(a.scores.stability)} · 闭合 ${v(a.scores.closure)} · 亮度 ${v(a.scores.brightness)} · 共鸣 ${v(a.scores.resonance)} · 录音 ${v(a.scores.recording)}',
                       softWrap: true,
                       style: TextStyle(fontSize: 9.6, color: AppColors.muted, height: 1.4, fontFeatures: [FontFeature.tabularFigures()]),
                     ),
@@ -2148,7 +2140,7 @@ class _VoiceProfileCard extends StatelessWidget {
     final tiles = <List<String>>[
       ['性别（人工选填）', genderLabel, p.genderBasis, '性别'],
       ['年龄感粗估', p.ageConfidence == null ? p.ageLabel : '${p.ageRange} · ${p.ageLabel}', p.ageBasis, '年龄感粗估'],
-      ['声线类型（音色）', p.timbre.label, p.timbre.desc, '音色'],
+      ['声线类型（音色）', '${p.timbre.label}（仅娱乐参考）', p.timbre.desc, '音色'],
       ['发声腔体', p.cavity.label, p.cavity.desc, '发声腔体'],
       ['发声位置', p.placement.label, p.placement.desc, '发声位置'],
       ['声带厚薄', p.foldThickness.label, p.foldThickness.desc, '声带厚薄'],
@@ -2166,7 +2158,7 @@ class _VoiceProfileCard extends StatelessWidget {
               Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
               SizedBox(width: 6),
               Expanded(child: Text(analysis.fileName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.ink))),
-              Pill(text: '声音画像', fg: AppColors.orangeDeep, bg: AppColors.orangeSoft, fontSize: 9.4),
+              Pill(text: '仅娱乐参考', fg: AppColors.orangeDeep, bg: AppColors.orangeSoft, fontSize: 9.4),
             ],
           ),
           const SizedBox(height: 8),
@@ -2222,11 +2214,11 @@ class _VoiceProfileCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('声学年龄感（粗估）', style: TextStyle(fontSize: 9.8, fontWeight: FontWeight.w600, color: AppColors.muted)),
+                          Text('声学年龄感（粗估·仅娱乐参考）', style: TextStyle(fontSize: 9.8, fontWeight: FontWeight.w600, color: AppColors.muted)),
                           const SizedBox(height: 2),
                           Text(p.ageConfidence == null ? '未估算' : p.ageRange, style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: AppColors.ink, height: 1.2)),
                           const SizedBox(height: 2),
-                          Text(p.ageConfidence == null ? '未选择性别 · 不估算' : '${p.ageLabel} · 低参考度（宽年龄段粗估）', style: TextStyle(fontSize: 9.1, color: AppColors.muted, height: 1.3)),
+                          Text(p.ageConfidence == null ? '未选择性别 · 不估算' : '${p.ageLabel} · 低参考度（宽年龄段粗估，仅娱乐参考）', style: TextStyle(fontSize: 9.1, color: AppColors.muted, height: 1.3)),
                         ],
                       ),
                     ),
@@ -2241,7 +2233,7 @@ class _VoiceProfileCard extends StatelessWidget {
           if (p.radarLabels.length >= 3 && p.radarLabels.length == p.radarValues.length) ...[
             Align(
               alignment: Alignment.centerLeft,
-              child: Text('六维声音画像（0–100 启发式指数）', style: TextStyle(fontSize: 11.6, fontWeight: FontWeight.w700, color: AppColors.ink)),
+              child: Text('六维声音画像（0–100 启发式指数，仅娱乐参考）', style: TextStyle(fontSize: 11.6, fontWeight: FontWeight.w700, color: AppColors.ink)),
             ),
             const SizedBox(height: 2),
             SizedBox(

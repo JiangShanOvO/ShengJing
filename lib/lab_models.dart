@@ -48,6 +48,21 @@ class LabFile {
         gender: g,
       );
 
+  LabFile copyWithName(String newName) => LabFile(
+        name: newName,
+        path: path,
+        container: container,
+        kind: kind,
+        size: size,
+        sampleRate: sampleRate,
+        channels: channels,
+        bitDepth: bitDepth,
+        sourceTitle: sourceTitle,
+        librarySessionId: librarySessionId,
+        libraryTrackId: libraryTrackId,
+        gender: gender,
+      );
+
   String get ext {
     final i = name.lastIndexOf('.');
     if (i >= 0 && i < name.length - 1) return name.substring(i + 1).toLowerCase();

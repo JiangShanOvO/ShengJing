@@ -5,7 +5,7 @@
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Android%208.0%2B-3ddc84.svg)](https://developer.android.com)
-[![Version](https://img.shields.io/badge/version-v0.2.1-168dff.svg)](#版本历史--version-history)
+[![Version](https://img.shields.io/badge/version-v0.2.2-168dff.svg)](#版本历史--version-history)
 
 - 仓库 / Repository: <https://github.com/JiangShanOvO/ShengJing>
 - 作者 / Author: **Guo Xinjie** (GitHub: [@JiangShanOvO](https://github.com/JiangShanOvO))
@@ -45,7 +45,7 @@
 | 节拍器 | 后台播放、拍号与细分、Tap 测速 |
 | 关于 | 版本、检查更新（手动检查 GitHub 最新版 → 下载进度 → 安装）、作者、仓库链接、开源协议与 AI 协助声明 |
 
-> 注：仓库首个基线提交为 `v0.0.17`；当前版本 `v0.2.1` 在 `v0.2.0` 基础上把音源分离换成 MIT 协议的 Open-Unmix umxhq 模型（随仓分发）并在关于页加入手动检查更新；`v0.2.0` 是第二大版本更新（详见版本历史）。
+> 注：仓库首个基线提交为 `v0.0.17`；当前版本 `v0.2.2` 在 `v0.2.1` 基础上删除综合评分、新增「大叔音 / 女王音」、补充「仅娱乐参考」标注、PDF 改为一线一图，并为文件转换增加重命名；`v0.2.0` 是第二大版本更新（详见版本历史）。
 
 ### 项目结构
 
@@ -111,6 +111,7 @@ Copyright (c) 2026 Guo Xinjie (GitHub: @JiangShanOvO)
 
 ### 版本历史 / Version History
 
+- **v0.2.2** — ① 删除「综合评分」，避免被误解为声线音色评分；② 声线类型新增男声「大叔音」与女声「女王音」；③ 声音画像、声线类型与年龄感等不确定结果统一标注「仅娱乐参考」；④ 导出的分析 PDF 改为「一线一图」：F0 / F1 / F2 / F3 / F4、H1-H2 / H1-A1 / H1-A3、LTAS 均各自独立成图；⑤ 文件转换列表支持重命名（修改输出文件名前缀，不改动源文件）。
 - **v0.2.1** — ① 音源分离模型由 HTDemucs 换成 **Open-Unmix umxhq**（MIT 协议，4 个 stem 模型转为 fp16 ONNX 后随仓分发，端侧 STFT/iSTFT 管线、线性交叉淡化拼接，25 秒测试音频在真机上约 3 秒完成（首次含模型拷入）），同时修复旧版立体声 stem WAV 的声道交错写入问题；② 关于页新增「检查更新」：点击才请求 GitHub 最新 Release，有新版本才亮起「下载更新」按钮，下载走进度条，下载完成后按钮变为「安装」并调起系统安装器；本地已有新版本安装包时直接显示「安装」；安装新版本后自动清理旧安装包；不做启动自动检查；③ 自 0.2.1 起发布构建改用独立 release 签名（keystore 仅保存在作者私有仓库）；④ 首页工作台配色改为随当前主题色系与 6 个分组联动派生：整页统一沿用主题主色相（蓝主题整套都是蓝系、紫主题整套都是紫系），6 个分组之间只通过饱和度与明度拉开层次（录音·素材 / 拆分·转换 / 创作·编曲 / 剪辑·混音 / 工具·检测 / 设置·关于），组内卡片再做细微明度错落，切换主题或夜间模式即时生效；⑤ 同步更新第三方声明（NOTICE / README / 关于页）与隐私说明。
 - **v0.2.0** — 第二大版本更新，三大板块齐改：① UI 重设计——首页分区重排（6 组）、横屏双栏、剪辑/混音更顺手的交互、全站「布丁」按压与转场动效、状态管理分层（单轨/多轨/编曲编辑器 Controller 化）；② 混音管线闭环——真峰值限幅、TPDF 抖动、响度计量、自动混音逐轨建议与自动母带（-14 LUFS / -1 dBTP）、混响干湿系统 + 环境预设、新增失真/延迟/颤音/相位等常用效果器、一键降噪与人声分离（2-stem）；③ 音源分离——4-stem 端侧推理（鼓/贝斯/其他/人声），流式分离、后台任务；并修复音源分离入口、空间定位开关、哼作文案（`哼作(Beta)`）、采样器越界等一系列问题，接入哼作 V0.2 模型。
 - **v0.1.02** — 首页工作台、左侧抽屉与横屏侧栏新增「哼作」：选择录音/音频后本地转成单音旋律谱（保留连续同音），选择 6 种曲风与 4 种情绪，由本地规则基线引擎生成主旋律/和声/低音/琶音/鼓组五轨编配，可试听、保存为编曲工程、导出多轨 MIDI 或主旋律简谱/五线谱 PDF；并预留训练好后的小模型权重接入接口。
@@ -162,7 +163,7 @@ Two product principles guide the app:
 | Metronome | Background playback, time signatures and subdivisions, tap tempo |
 | About | Version, manual "Check for updates" (GitHub latest release → download progress → install), author, repository link, license, and AI-assistance statement |
 
-> The initial open-source baseline is `v0.0.17`; the current release `v0.2.1` switches source separation to the MIT-licensed Open-Unmix umxhq model (shipped in-repo) and adds a manual "Check for updates" flow on the About page; `v0.2.0` is the second major version (see the Chinese changelog above).
+> The initial open-source baseline is `v0.0.17`; the current release `v0.2.2` removes the overall score, adds "大叔音 / 女王音" voice types and "仅娱乐参考" labels, splits PDF curves into one-per-chart, and adds rename for conversion files; `v0.2.0` is the second major version (see the Chinese changelog above).
 
 ### Requirements & Build
 

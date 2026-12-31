@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/convert_spec_sheet.dart';
 import '../widgets/library_picker.dart';
+import '../widgets/studio_kit.dart';
 
 class ConvertScreen extends StatelessWidget {
   final LabController lab;
@@ -77,7 +78,7 @@ class ConvertScreen extends StatelessWidget {
               ],
               SectionHeader(
                 title: '待转换列表',
-                subtitle: queue.isEmpty ? '还没有添加文件' : '共 ${queue.length} 个文件，按添加顺序转换',
+                subtitle: queue.isEmpty ? '还没有添加文件' : '共 ${queue.length} 个文件，按添加顺序转换；可单独重命名输出文件的名称前缀',
                 padding: EdgeInsets.fromLTRB(2, 18, 2, 10),
                 trailing: queue.isEmpty || lab.convertBusy ? null : SoftButton(label: '清空', icon: Icons.delete_sweep_rounded, dense: true, onTap: lab.clearConvertQueue),
               ),
@@ -110,6 +111,15 @@ class ConvertScreen extends StatelessWidget {
                     file: f,
                     index: i,
                     onRemove: lab.convertBusy ? null : () => lab.removeConvertItem(i),
+                    onRename: lab.convertBusy
+                        ? null
+                        : () async {
+                            final base = f.name.contains('.') ? f.name.substring(0, f.name.lastIndexOf('.')) : f.name;
+                            final newName = await showRenameDialog(context, base, title: '重命名待转换文件');
+                            if (newName == null || newName.trim().isEmpty) return;
+                            lab.renameConvertItem(i, newName);
+                            if (context.mounted) _toast(context, '已重命名为「${newName.trim()}」');
+                          },
                   );
                 }),
               SectionHeader(
@@ -424,7 +434,8 @@ class _QueueTile extends StatelessWidget {
   final LabFile file;
   final int index;
   final VoidCallback? onRemove;
-  const _QueueTile({required this.file, required this.index, this.onRemove});
+  final VoidCallback? onRename;
+  const _QueueTile({required this.file, required this.index, this.onRemove, this.onRename});
 
   @override
   Widget build(BuildContext context) {
@@ -458,6 +469,12 @@ class _QueueTile extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+          IconButton(
+            onPressed: onRename,
+            icon: Icon(Icons.drive_file_rename_outline_rounded, size: 18, color: AppColors.blue700),
+            tooltip: '重命名',
+            visualDensity: VisualDensity.compact,
           ),
           IconButton(
             onPressed: onRemove,
