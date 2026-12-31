@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,13 +51,6 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
   late final AnimationController _transCtrl;
   String _transMode = 'none'; // workbench | home | soft | none
   int? _transFrom;
-  /// 首页卡片的屏幕矩形：作为展开起点 / 缩回终点。
-  Rect? _originRect;
-  /// 点击时手指在屏幕上的落点：展开动画从这个点原地放大。
-  Offset? _originPoint;
-  /// 上面两者换算到页面舞台坐标系后的值（舞台在顶栏下方，屏幕坐标不能直接用于缩放锚点）。
-  Rect? _originLocalRect;
-  Offset? _originLocalPoint;
   /// 每个工作台页最近一次是从哪张卡片进入的（用于顶栏「首页」/系统返回时缩回原卡片）。
   final Map<int, Rect> _lastOrigin = <int, Rect>{};
   int _humDoneTick = 0;
@@ -161,18 +153,6 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
   Widget _buildStage() {
     return LayoutBuilder(builder: (context, constraints) {
       final size = constraints.biggest;
-      // 把屏幕坐标（手指落点 / 卡片矩形）换算到舞台坐标系，作为展开与缩回的锚点。
-      final ro = context.findRenderObject();
-      if (ro is RenderBox && ro.hasSize) {
-        final r = _originRect;
-        if (r != null) {
-          _originLocalRect = Rect.fromPoints(ro.globalToLocal(r.topLeft), ro.globalToLocal(r.bottomRight));
-        } else {
-          _originLocalRect = null;
-        }
-        final p = _originPoint;
-        _originLocalPoint = p == null ? null : ro.globalToLocal(p);
-      }
       final from = _transFrom;
       final children = <Widget>[];
       final visible = <int>{_dest, if (from != null) from};
@@ -234,14 +214,6 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     );
   }
 
-  /// 布丁曲线：比标准 easeOutBack 更有果冻感，起手快、中段鼓起、末段约 4% 过冲后软糯回弹落定。
-  double _pudding(double t) {
-    const c1 = 1.15;
-    final x = t - 1.0;
-    const c3 = c1 + 1.0;
-    return 1.0 + c3 * x * x * x + c1 * x * x;
-  }
-
   /// 以 pivot 为锚点对整页做等比缩放：pivot 所在的页面像素在缩放中保持不动。
   /// 页面坐标系与舞台坐标系一致（整页铺满舞台），所以锚点直接用舞台局部坐标。
   Matrix4 _zoomMatrix(Size page, Offset pivot, double scale, double wobble) {
@@ -253,8 +225,6 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       ..scale(sx, sy)
       ..translate(-pivot.dx, -pivot.dy);
   }
-
-  double _wobble(double t) => math.sin(math.pi * 2.4 * t) * (1.0 - t) * (1.0 - t);
 
   /// 与「设置 / 关于」页（MaterialPageRoute + JellyPageTransitionsBuilder）完全一致的转场：
   /// 新页淡入 + 轻微上滑 + 0.955→1.0 布丁曲线放大（末尾约 4% 过冲回弹）；
@@ -424,8 +394,6 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       setState(() {
         _transFrom = null;
         _transMode = 'none';
-        _originRect = null;
-        _originPoint = null;
       });
     }
   }
@@ -439,8 +407,6 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       if (from != AppDest.home) _pageCache.remove(from);
       _transMode = 'none';
       _transFrom = null;
-      _originRect = null;
-      _originPoint = null;
       return;
     }
     _transMode = mode;
@@ -450,8 +416,6 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       _pageCache.remove(prevFrom);
     }
     _transFrom = from;
-    _originRect = originRect;
-    _originPoint = originPoint;
     _transCtrl.duration = const Duration(milliseconds: 300);
     _transCtrl.forward(from: 0);
   }

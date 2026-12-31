@@ -317,11 +317,9 @@ double? midiBpmOf(Uint8List bytes) {
       final end = math.min(bytes.length, pos + 8 + len);
       if (tag == 'MTrk') {
         var p = pos + 8;
-        var tick = 0;
         while (p < end - 1) {
           final v = _readVlq(bytes, p, end);
           if (v == null) break;
-          tick += v.value;
           p = v.next;
           if (p >= end) break;
           var status = bytes[p];

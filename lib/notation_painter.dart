@@ -174,7 +174,6 @@ class ScoreNotationPainter extends CustomPainter {
   Color get _line => background != null ? const Color(0xFFC7D2E2) : (dark ? const Color(0xFF3A4A63) : AppColors.lineStrong);
   Color get _faint => background != null ? const Color(0xFFDCE4EE) : (dark ? const Color(0xFF243044) : AppColors.line);
   Color get _accent => background != null ? const Color(0xFF1F6FD6) : (dark ? const Color(0xFF7DB7FF) : AppColors.blue600);
-  Color get _accentSoft => dark ? const Color(0xFF2A3A52) : AppColors.sky100;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -392,7 +391,6 @@ class ScoreNotationPainter extends CustomPainter {
 
   void _paintJianpu(Canvas canvas, Size size, double top) {
     final pad = leftPadFor(keyPc);
-    final w = size.width;
     final baseline = top + 48.0;
     final keyName = keyDisplayName(keyPc);
     _drawText(canvas, '1=$keyName', Offset(5, top + 18), TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _ink, height: 1.0));

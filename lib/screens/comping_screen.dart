@@ -193,8 +193,6 @@ class _CompingScreenState extends State<CompingScreen> {
     });
   }
 
-  double get _segLen => (_bounds.length > 1 && _bounds[0] >= 0) ? (_bounds[1] - _bounds[0]) : 0;
-
   void _togglePick(int segIdx) {
     final n = _takes.length;
     if (n == 0) return;

@@ -76,8 +76,6 @@ class _TranscriberScreenState extends State<TranscriberScreen> {
   List<ScoreNote> _liveNotes = <ScoreNote>[];
   List<Map<String, dynamic>> _liveContour = <Map<String, dynamic>>[];
   int _liveContourCount = 0;
-  double? _liveActiveStart;
-  int? _liveActiveMidi;
 
   @override
   void dispose() {
@@ -322,8 +320,6 @@ class _TranscriberScreenState extends State<TranscriberScreen> {
       _liveNotes = <ScoreNote>[];
       _liveContour = <Map<String, dynamic>>[];
       _liveContourCount = 0;
-      _liveActiveStart = null;
-      _liveActiveMidi = null;
       _rawNotes.clear();
       _bpmAuto = false;
       _msg = null;
@@ -373,8 +369,6 @@ class _TranscriberScreenState extends State<TranscriberScreen> {
         _liveNotes = notes;
         _liveContour.addAll(newContour);
         _liveContourCount = (r['contourTotal'] as num?)?.toInt() ?? (_liveContourCount + newContour.length);
-        _liveActiveStart = actStart;
-        _liveActiveMidi = actMidi;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_liveScroll.hasClients) return;
@@ -410,8 +404,6 @@ class _TranscriberScreenState extends State<TranscriberScreen> {
       _liveNotes = <ScoreNote>[];
       _liveContour = <Map<String, dynamic>>[];
       _liveContourCount = 0;
-      _liveActiveStart = null;
-      _liveActiveMidi = null;
       if (keep && notes.isNotEmpty) {
         _notes
           ..clear()
