@@ -1,0 +1,43 @@
+name: release-attach-apk
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag
+        required: true
+        default: v0.2.3
+
+permissions:
+  contents: write
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download Gitee split parts and assemble APK
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for i in 1 2 3; do
+            curl -fL --retry 4 --retry-delay 3 --connect-timeout 20 \
+              -o "dist/part${i}" \
+              "https://gitee.com/JiangShanOvO/ShengJing/releases/download/${TAG}/ShengJing-${TAG}.apk.part${i}"
+          done
+          cat dist/part1 dist/part2 dist/part3 > "dist/ShengJing-${TAG}.apk"
+          SHA=$(sha256sum "dist/ShengJing-${TAG}.apk" | awk '{print $1}')
+          echo "APK sha256=${SHA}"
+          test "${SHA}" = "389258f3a49c869641deae255f5ed9545ae210c89e1081dc725ccee3a767a9c5"
+          ls -lh "dist/ShengJing-${TAG}.apk"
+
+      - name: Attach APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release upload "${TAG}" "dist/ShengJing-${TAG}.apk" --clobber
+          gh release view "${TAG}" --json assets --jq '.assets[] | "\(.name) \(.size)"'
