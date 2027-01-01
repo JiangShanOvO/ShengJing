@@ -30,6 +30,7 @@ class AppDest {
   static int metronome = 12;
   static int humComposer = 13;
   static int stem = 14;
+  static int downloads = 15;
 }
 
 class HomeScreen extends StatefulWidget {
@@ -207,7 +208,8 @@ class _HomeScreenState extends State<HomeScreen> {
         _TileSpec('和声检测', '和弦识别 · 调性分析 · 录音比对', Icons.queue_music_rounded, 'CHORD', dest: AppDest.harmony),
         _TileSpec('扒谱器', '听音记谱 · 钢琴卷帘 · 存编曲/MIDI', Icons.assignment_outlined, 'SCORE', dest: AppDest.transcriber),
       ]),
-      section(5, '设置 · 关于', '偏好设置与版本信息', <_TileSpec>[
+      section(5, '下载 · 设置', '导出文件与偏好设置', <_TileSpec>[
+        _TileSpec('下载', '导出历史 · 批量任务 · 重命名/分享', Icons.folder_open_rounded, 'DL', dest: AppDest.downloads),
         _TileSpec('设置', '主题色系 · 夜间模式 · 应用图标', Icons.settings_rounded, 'SET', onTap: _openSettings),
       ]),
     ];

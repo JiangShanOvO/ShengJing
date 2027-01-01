@@ -12,6 +12,7 @@ import '../hum_composer_engine.dart';
 import '../hum_job.dart';
 import '../hum_model.dart';
 import '../live_models.dart';
+import '../melody_draft.dart';
 import '../midi_file.dart';
 import '../native_files.dart';
 import '../notation_painter.dart';
@@ -20,6 +21,7 @@ import '../studio_models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'home_screen.dart';
+import 'melody_draft_screen.dart';
 
 /// 哼作：选录音/音频 → 本地转成音谱 → 选曲风与情绪 → 哼作 V0.2 编配 →
 /// 试听、保存为编曲工程、导出 MIDI / 乐谱 PDF。
@@ -54,6 +56,8 @@ class _HumComposerScreenState extends State<HumComposerScreen> {
 
   final List<ScoreNote> _notes = <ScoreNote>[];
   final List<Map<String, dynamic>> _rawNotes = <Map<String, dynamic>>[];
+  bool _draftEdited = false;
+  bool _arrangementStale = false;
 
   String _styleId = 'pop';
   String _moodId = 'bright';
@@ -92,6 +96,7 @@ class _HumComposerScreenState extends State<HumComposerScreen> {
       _seenJobTick = ctrl.finishedTick;
       setState(() {
         _result = ctrl.result;
+        _arrangementStale = false;
         _msg = null;
       });
       return;
@@ -118,7 +123,7 @@ class _HumComposerScreenState extends State<HumComposerScreen> {
         moodId: _moodId,
         title: _name,
       );
-      if (mounted) setState(() => _result = fallback);
+      if (mounted) setState(() { _result = fallback; _arrangementStale = false; });
     } catch (e2) {
       if (mounted) setState(() => _msg = friendlyError(e2, fallback: '模型与规则编配都失败'));
     }
@@ -353,6 +358,8 @@ class _HumComposerScreenState extends State<HumComposerScreen> {
         _notes.clear();
         _rawNotes.clear();
         _bpmAuto = false;
+        _draftEdited = false;
+        _arrangementStale = false;
         _result = null;
         _previewing = false;
       });
@@ -414,12 +421,36 @@ class _HumComposerScreenState extends State<HumComposerScreen> {
     setState(() {
       _bpm = b;
       _bpmAuto = auto;
-      if (_rawNotes.isNotEmpty) {
+      if (_rawNotes.isNotEmpty && !_draftEdited) {
         _notes
           ..clear()
           ..addAll(_rawToScoreNotes(_rawNotes, 60.0 / b));
       }
       _result = null;
+      _arrangementStale = false;
+    });
+  }
+
+  Future<void> _editDraft() async {
+    if (_notes.isEmpty || _busy) return;
+    final draft = MelodyDraft.fromScoreNotes(
+      _notes,
+      rawNotes: _rawNotes,
+      title: _name.isEmpty ? '哼作旋律草稿' : _name,
+      bpm: _bpm,
+      sourceType: 'hum',
+      sourceInfo: _name,
+    );
+    final edited = await openMelodyDraft(context, draft);
+    if (edited == null || !mounted) return;
+    setState(() {
+      _notes
+        ..clear()
+        ..addAll(edited.toScoreNotes());
+      _bpm = edited.bpm.clamp(50.0, 200.0);
+      _draftEdited = true;
+      if (_result != null) _arrangementStale = true;
+      _msg = _arrangementStale ? '旋律已修改：当前编配基于旧稿，请点「按当前设置重新编配」生成新编配，或到编曲手动改。' : '旋律草稿已更新。';
     });
   }
 
@@ -468,6 +499,7 @@ class _HumComposerScreenState extends State<HumComposerScreen> {
         );
         setState(() {
           _result = fallback;
+          _arrangementStale = false;
           _msg = friendlyError(err, fallback: '模型推理失败，已回退规则基线');
         });
       } catch (e2) {
@@ -485,6 +517,7 @@ class _HumComposerScreenState extends State<HumComposerScreen> {
       );
       setState(() {
         _result = result;
+        _arrangementStale = false;
         _msg = null;
       });
     } catch (e) {
@@ -812,8 +845,19 @@ class _HumComposerScreenState extends State<HumComposerScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: 7),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: _btn(
+                key: const ValueKey('hum_draft'),
+                label: '编辑旋律草稿（可修正音符）',
+                icon: Icons.edit_note_rounded,
+                color: AppColors.blue700,
+                onTap: (_busy || _jobRunning) ? null : _editDraft,
+              ),
+            ),
             const SizedBox(height: 5),
-            Text('旋律卷帘预览（只读）；需要改音符可先到「扒谱器」编辑。', style: TextStyle(fontSize: 10, color: AppColors.muted)),
+            Text('旋律卷帘预览；点上方进入可编辑旋律草稿：拖动改音高/起点、切分合并、增删、量化、移调、改 BPM/拍号/调号、原稿对比与 MusicXML 导出。', style: TextStyle(fontSize: 10, color: AppColors.muted, height: 1.35)),
           ],
         ],
         if (_msg != null) ...[
@@ -1031,6 +1075,15 @@ class _HumComposerScreenState extends State<HumComposerScreen> {
             ),
             Pill(text: humStyleOf(r.styleId).name, fg: AppColors.blue700, bg: AppColors.sky100, border: AppColors.sky200, fontSize: 9.5),
           ]),
+          if (_arrangementStale) ...[
+            const SizedBox(height: 8),
+            NoticeBox(
+              text: '旋律草稿已修改，下面仍是基于旧稿的编配。请点「按当前设置重新编配」使用修正后的旋律，或保存为编曲工程后手动改。',
+              tone: 'warn',
+              dense: true,
+              icon: Icons.sync_problem_rounded,
+            ),
+          ],
           const SizedBox(height: 10),
           Text('和弦走向', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: AppColors.muted)),
           const SizedBox(height: 5),

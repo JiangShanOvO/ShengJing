@@ -196,6 +196,7 @@ object AudioLab {
                 val out = resolver.openOutputStream(uri) ?: throw IllegalStateException("无法写入手机「下载」目录")
                 out.use { os -> FileInputStream(src).use { input -> total = input.copyTo(os) } }
                 resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+                try { ExportStore.register(ctx, relativeDir, name, mime, uri) } catch (_: Throwable) { }
                 return "Download/$relativeDir/$name" to uri
             } catch (t: Throwable) {
                 try { resolver.delete(uri, null, null) } catch (_: Throwable) { }
@@ -207,6 +208,7 @@ object AudioLab {
             base.mkdirs()
             val dst = File(base, name)
             FileInputStream(src).use { input -> FileOutputStream(dst).use { input.copyTo(it) } }
+            try { ExportStore.register(ctx, relativeDir, name, mime, null) } catch (_: Throwable) { }
             return "Download/$relativeDir/$name" to null
         }
     }

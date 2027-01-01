@@ -11,6 +11,7 @@ import '../widgets/common.dart';
 import '../widgets/export_sheet.dart';
 import '../widgets/level_meter.dart';
 import '../widgets/sliding_waveform.dart';
+import 'health_report_screen.dart';
 
 class SessionDetailScreen extends StatefulWidget {
   final RecorderController controller;
@@ -107,6 +108,72 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     if (d == null || _playTarget.isEmpty) return false;
     if (_playTarget == 'group') return true;
     return d.tracks.length == 1 && d.tracks.first.id == _playTarget;
+  }
+
+  SessionSummary _summaryOf(SessionDetail d) => SessionSummary(
+        id: d.id,
+        title: d.title,
+        createdAtMs: d.createdAtMs,
+        durationMs: d.durationMs,
+        status: d.status,
+        error: d.error,
+        trackCount: d.tracks.length,
+        totalBytes: d.totalBytes,
+        presetName: d.presetName,
+        sampleRate: d.sampleRate,
+        bitDepth: d.bitDepth,
+        channels: d.channels,
+        container: d.container,
+        autoNamed: d.autoNamed,
+        downloadPath: d.downloadPath,
+      );
+
+  Future<void> _openHealth(SessionDetail d) async {
+    HapticFeedback.selectionClick();
+    if (d.tracks.isEmpty) {
+      _toast('这次会话没有可体检的分轨文件');
+      return;
+    }
+    await _stopPlayback();
+    if (!mounted) return;
+    final summary = _summaryOf(d);
+    SessionTrack? picked = d.tracks.length == 1 ? d.tracks.first : null;
+    if (picked == null) {
+      picked = await showModalBottomSheet<SessionTrack>(
+        context: context,
+        backgroundColor: AppColors.white,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+        builder: (ctx) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('选择要体检的分轨', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.ink)),
+                const SizedBox(height: 4),
+                Text('简版体检按单条音频文件计算，不做整组混音总线体检', style: TextStyle(fontSize: 11.5, color: AppColors.muted)),
+                const SizedBox(height: 10),
+                ...d.tracks.map((t) => Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: SoftButton(
+                        label: '${t.downloadName.isNotEmpty ? t.downloadName : t.fileName} · ${(t.durationMs / 1000).toStringAsFixed(1)} s',
+                        icon: Icons.fact_check_outlined,
+                        bg: AppColors.sky50,
+                        fg: AppColors.blue800,
+                        onTap: () => Navigator.of(ctx).pop(t),
+                      ),
+                    )),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    if (picked == null || !mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => HealthReportScreen(recorder: widget.controller, session: summary, track: picked!),
+    ));
   }
 
   Future<void> _openExport(SessionDetail d) async {
@@ -440,12 +507,25 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
             Row(
               children: [
                 Expanded(
+                  flex: 3,
                   child: GradientButton(
                     label: '导出为其他规格 / 格式',
                     icon: Icons.ios_share_rounded,
                     height: 42,
-                    fontSize: 12.8,
+                    fontSize: 12.6,
                     onTap: () => _openExport(d),
+                  ),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  flex: 2,
+                  child: SoftButton(
+                    label: '录音体检',
+                    icon: Icons.fact_check_outlined,
+                    dense: true,
+                    bg: AppColors.white,
+                    fg: AppColors.blue800,
+                    onTap: () => _openHealth(d),
                   ),
                 ),
               ],

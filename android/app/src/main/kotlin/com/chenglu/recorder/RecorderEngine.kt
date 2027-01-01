@@ -56,6 +56,9 @@ object RecorderEngine {
     const val STATE_STOPPING = "stopping"
 
     private const val APP_VERSION = "0.0.6"
+    @Volatile private var envProbeStop = false
+    @Volatile private var envProbeRunning = false
+    private var envProbeThread: Thread? = null
     internal const val APP_NAME = "声镜"
     internal const val EXPORT_FOLDER = "声镜"
     /** 旧版本（声屿）录音所在目录；只用于兼容读取/重命名/删除旧录音。 */
@@ -571,6 +574,8 @@ object RecorderEngine {
         val screenAudio: Boolean,
         val monitor: Boolean,
         val trackSpecs: Map<String, TrackReq>,
+        val processingRaw: Any? = null,
+        val trackProcessingRaw: Any? = null,
     )
 
     private class TrackReq(
@@ -662,7 +667,9 @@ object RecorderEngine {
             }
         }
         // A stored global format always supplies schema-valid global values.
-        return Spec(effRate, if (isLossy(container) || container == "flac") 16 else effBits, chans, container, effBitrate, preset, keys, title, screenAudio, monitor, overrides)
+        val processingRaw = args["processing"]
+        val trackProcessingRaw = args["trackProcessing"]
+        return Spec(effRate, if (isLossy(container) || container == "flac") 16 else effBits, chans, container, effBitrate, preset, keys, title, screenAudio, monitor, overrides, processingRaw, trackProcessingRaw)
     }
 
     private fun reqFor(spec: Spec, slotKey: String): TrackReq {
@@ -719,6 +726,13 @@ object RecorderEngine {
         val bitrateKbps: Int = 0,
         val warnings: MutableList<String> = mutableListOf(),
     ) {
+        var procConfig: ProcConfig? = null
+        var processor: TrackProcessor? = null
+        var procFile: File? = null
+        var procWriter: BaseTrackFileWriter? = null
+        @Volatile var processedFrames: Long = 0L
+        var isProcessed: Boolean = false
+        var sourceTrackId: String = ""
         var index: Int = 0
         var trackId: String = ""
         var fileName: String = ""
@@ -825,6 +839,7 @@ object RecorderEngine {
         val requestedSpec: Spec,
         val streams: List<StreamPlan>,
         val tracks: List<TrackPlan>,
+        val extraTracks: MutableList<TrackPlan> = mutableListOf(),
         val unprocessedSupported: Boolean,
         val model: String,
         val manufacturer: String,
@@ -1165,6 +1180,17 @@ private fun negotiateCaptureEncoding(d: DeviceEntry, requestedBits: Int): Int {
             }
         }
 
+        // ---- 0.2.3 实时处理链配置（按音轨匹配；未指定时回退到全局配置） ----------
+        val trackProcMap = spec.trackProcessingRaw as? Map<*, *>
+        for (st in streams) {
+            for (t in st.tracks) {
+                val raw = trackProcMap?.let { m ->
+                    m[t.slotKey] ?: m[t.deviceKey]
+                        ?: (if (t.streamChannel.isNotEmpty()) m["${t.deviceKey}|${t.streamChannel}"] else null)
+                }
+                t.procConfig = ProcConfig.parse(spec.processingRaw, raw, st.isBluetooth)
+            }
+        }
         // ---- Assign track indexes and working file names ------------------------
         var idx = 1
         var usbN = 0
@@ -1255,6 +1281,8 @@ private fun negotiateCaptureEncoding(d: DeviceEntry, requestedBits: Int): Int {
 
     fun startRecording(args: Map<String, Any?>, callback: (Map<String, Any?>) -> Unit) {
         ensure()
+        // 0.2.3：开始正式录音前立即结束环境检测并释放麦克风
+        stopEnvironmentProbeBlocking()
         if (!hasPermission(android.Manifest.permission.RECORD_AUDIO)) {
             callback(fail("尚未授予麦克风权限（RECORD_AUDIO），无法开始录音"))
             return
@@ -1387,6 +1415,18 @@ private fun prepareAndStart(args: Map<String, Any?>): ActiveSession {
                 wf.parentFile?.mkdirs()
                 t.file = wf
                 t.writer = TimelineWriter(wf, t.sampleRate, t.channels, t.encoding)
+                // 0.2.3 实时处理链：仅当总开关开启且至少一个模块启用时构建处理器
+                val pc = t.procConfig
+                if (pc != null && pc.effective) {
+                    if (spec.monitor || pc.shouldSaveProcessed) {
+                        t.processor = TrackProcessor(pc, t.sampleRate, t.channels, t.encoding)
+                    }
+                    if (pc.shouldSaveProcessed) {
+                        val pf = File(workDir, "%02d.proc".format(Locale.US, t.index))
+                        t.procFile = pf
+                        t.procWriter = TimelineWriter(pf, t.sampleRate, t.channels, t.encoding)
+                    }
+                }
             }
 
             // Optional live ear-monitor loopback (uses the first track's capture stream).
@@ -1661,6 +1701,116 @@ private fun prepareAndStart(args: Map<String, Any?>): ActiveSession {
         }
     }
 
+    // ---------------------------------------------------------------------
+    // 0.2.3 录音前环境检测（仅内存，不写文件；回调在后台线程返回）
+    // ---------------------------------------------------------------------
+    fun startEnvironmentProbe(args: Map<String, Any?>, callback: (Map<String, Any?>) -> Unit) {
+        ensure()
+        if (!hasPermission(android.Manifest.permission.RECORD_AUDIO)) {
+            callback(fail("尚未授予麦克风权限（RECORD_AUDIO），无法环境检测"))
+            return
+        }
+        if (envProbeRunning) {
+            callback(fail("环境检测正在进行中"))
+            return
+        }
+        val busy = synchronized(lock) { state != STATE_IDLE || active != null }
+        if (busy) {
+            callback(fail("正在录音中，请先结束录音再环境检测"))
+            return
+        }
+        envProbeRunning = true
+        envProbeStop = false
+        val keys = (args["deviceKeys"] as? List<*>)?.mapNotNull { it as? String }?.filter { it.isNotBlank() } ?: emptyList()
+        val clapTest = args["clapTest"] != false
+        val maxSec = ((args["maxSec"] as? Number)?.toInt() ?: 11).coerceIn(5, 12)
+        val th = Thread({
+            var rec: AudioRecord? = null
+            var scoStarted = false
+            var result: Map<String, Any?>
+            val startElapsed = SystemClock.elapsedRealtime()
+            try {
+                if (keys.isEmpty()) throw EngineException("请先选择要检测的输入设备")
+                val probeArgs = mapOf(
+                    "deviceKeys" to keys, "sampleRate" to 48000, "bitDepth" to 16, "channels" to 1,
+                    "container" to "wav", "monitor" to false, "title" to "环境检测",
+                )
+                val spec = parseSpec(probeArgs)
+                val streams = buildStreams(spec)
+                val fresh = discover()
+                for (st in streams) {
+                    if (st.isScreen) continue
+                    st.entry = fresh.firstOrNull { it.key == st.deviceKey }
+                        ?: throw EngineException("设备已断开或不可用：${st.deviceTitle}")
+                }
+                val st = streams.firstOrNull { !it.isScreen } ?: throw EngineException("没有可检测的硬件输入设备")
+                if (st.isBluetooth) {
+                    scoStarted = try { startScoAndWait() } catch (_: Throwable) { false }
+                    if (!scoStarted) throw EngineException("蓝牙麦克风未能建立 SCO 输入通道，请确认已连接并允许“通话音频”")
+                }
+                rec = createCaptureRecord(st, st.entry!!)
+                rec.startRecording()
+                if (rec.recordingState != AudioRecord.RECORDSTATE_RECORDING) throw EngineException("无法进入检测采集状态（麦克风可能被占用）")
+                val rate = st.sampleRate
+                val enc = st.encoding
+                val ch = st.channels.coerceAtLeast(1)
+                val bps = AudioMath.bytesPerSample(enc)
+                val maxSamples = rate * maxSec
+                val cap = ArrayList<Float>(maxSamples)
+                val buf = ByteArray(max(4096, (rate / 10) * ch * bps))
+                val deadline = startElapsed + maxSec * 1000L
+                while (!envProbeStop && SystemClock.elapsedRealtime() < deadline && cap.size < maxSamples) {
+                    val n = rec.read(buf, 0, buf.size)
+                    if (n > 0) {
+                        val usable = (n / (bps * ch)) * (bps * ch)
+                        if (usable > 0) {
+                            val samples = ProcPcm.decode(buf, 0, usable / bps, enc)
+                            if (ch == 1) {
+                                for (s in samples) if (cap.size < maxSamples) cap.add(s)
+                            } else {
+                                var i = 0
+                                while (i + ch <= samples.size && cap.size < maxSamples) {
+                                    var sum = 0f
+                                    for (c in 0 until ch) sum += samples[i + c]
+                                    cap.add(sum / ch)
+                                    i += ch
+                                }
+                            }
+                        }
+                    } else if (n < 0) {
+                        break
+                    }
+                }
+                val samples = FloatArray(cap.size) { cap[it] }
+                val elapsed = SystemClock.elapsedRealtime() - startElapsed
+                result = EnvAnalyzer.analyze(samples, rate, elapsed, st.deviceTitle, st.isBluetooth, clapTest)
+            } catch (t: Throwable) {
+                result = fail(t.message ?: "环境检测失败")
+            } finally {
+                try { rec?.stop() } catch (_: Throwable) { }
+                try { rec?.release() } catch (_: Throwable) { }
+                if (scoStarted) try { stopScoIfOwned() } catch (_: Throwable) { }
+                envProbeRunning = false
+                envProbeThread = null
+            }
+            try { callback(result) } catch (_: Throwable) { }
+        }, "chenglu-envprobe")
+        envProbeThread = th
+        th.start()
+    }
+
+    fun stopEnvironmentProbe(): Map<String, Any?> {
+        envProbeStop = true
+        return mapOf("ok" to true)
+    }
+
+    /** 开始正式录音前/离开录音台时调用：停止检测并等待麦克风释放。 */
+    internal fun stopEnvironmentProbeBlocking(ms: Long = 1500) {
+        if (!envProbeRunning) return
+        envProbeStop = true
+        try { envProbeThread?.join(ms) } catch (_: Throwable) { }
+    }
+
     private fun routeMatches(routed: AudioDeviceInfo?, expected: AudioDeviceInfo): Boolean {
         if (routed == null) return false
         if (routed.type != expected.type) return false
@@ -1689,7 +1839,11 @@ private fun prepareAndStart(args: Map<String, Any?>): ActiveSession {
         for (st in s.streams) {
             try { st.record?.release() } catch (_: Throwable) { }
         }
+        for (t in s.extraTracks) {
+            try { t.writer?.finish() } catch (_: Throwable) { }
+        }
         for (t in s.tracks) {
+            try { t.procWriter?.finish() } catch (_: Throwable) { }
             try { t.writer?.finish() } catch (_: Throwable) { }
         }
         try { EarMonitor.release() } catch (_: Throwable) { }
@@ -1775,6 +1929,19 @@ private fun prepareAndStart(args: Map<String, Any?>): ActiveSession {
         val w = t.writer ?: throw IllegalStateException("${t.displayName} 写入器不可用")
         val peak = AudioMath.peakMono(data, len, t.encoding)
         w.writePcm(data, 0, len)
+        // 0.2.3：原件保持不变；处理器输出只写入独立的处理版 timeline，并用于监听
+        var procBytes: ByteArray? = null
+        val proc = t.processor
+        if (proc != null) {
+            try {
+                val pb = proc.processBlock(data, 0, len)
+                procBytes = pb
+                t.procWriter?.writePcm(pb, 0, pb.size)
+                if (t.procWriter != null) t.processedFrames += frames
+            } catch (_: Throwable) {
+                procBytes = null
+            }
+        }
         try {
             SpectrumAnalyzer.analyze(data, len, t.encoding, t.sampleRate, t.channels, t.spectrum, t.spectrum)
         } catch (_: Throwable) { }
@@ -1794,7 +1961,10 @@ private fun prepareAndStart(args: Map<String, Any?>): ActiveSession {
             }
         }
         if (s.monitor && s.tracks.isNotEmpty() && t === s.tracks[0]) {
-            try { EarMonitor.feed(data, len, t.encoding, t.channels, t.sampleRate) } catch (_: Throwable) { }
+            try {
+                if (procBytes != null) EarMonitor.feed(procBytes, procBytes.size, t.encoding, t.channels, t.sampleRate)
+                else EarMonitor.feed(data, len, t.encoding, t.channels, t.sampleRate)
+            } catch (_: Throwable) { }
         }
         if (t.error != null && s.running) {
             // A previous transient read issue was marked; keep recording unless writer failed.
@@ -2172,6 +2342,7 @@ private fun computeWaveformFromWork(work: File, t: TrackPlan): List<Double> {
         try { if (s.streams.any { it.isScreen }) ScreenAudioCapture.release() } catch (_: Throwable) { }
 
         for (t in s.tracks) {
+            try { t.procWriter?.finish() } catch (_: Throwable) { }
             try { t.writer?.finish() } catch (e: Throwable) {
                 if (t.error == null) t.error = e.message ?: "文件收尾失败"
             }
@@ -2191,6 +2362,37 @@ private fun computeWaveformFromWork(work: File, t: TrackPlan): List<Double> {
             } else {
                 if (t.error == null) t.error = "工作文件缺失"
                 if (s.fatalError == null) s.fatalError = "${t.displayName}：工作文件缺失"
+            }
+        }
+        // 0.2.3：保存最终处理版（仅一份，与监听链一致；不保存任何中间阶段）
+        for (orig in s.tracks.toList()) {
+            val pf = orig.procFile
+            if (pf == null || !pf.exists() || orig.procWriter == null) continue
+            try {
+                val ext = extForContainer(orig.container)
+                val proc = TrackPlan(
+                    orig.slotKey + "#proc", "${orig.displayName} · 处理版", orig.deviceKey, orig.deviceLabel,
+                    orig.deviceCategory, orig.streamChannel, orig.sampleRate, orig.channels, orig.bitDepth,
+                    orig.encoding, orig.container, orig.bitrateKbps, orig.warnings.toMutableList(),
+                )
+                proc.index = 100 + orig.index
+                proc.trackId = orig.trackId + "_p"
+                proc.fileName = "tracks/track_%02d_processed.%s".format(Locale.US, orig.index, ext)
+                proc.downloadName = orig.downloadName.substringBeforeLast('.') + "_处理版.$ext"
+                proc.isProcessed = true
+                proc.sourceTrackId = orig.trackId
+                proc.procConfig = orig.procConfig
+                proc.startedOffsetMs = orig.startedOffsetMs
+                proc.frames = if (orig.processedFrames > 0L) orig.processedFrames else orig.frames
+                proc.peakHold = orig.peakHold
+                proc.file = pf
+                proc.fullWaveform = computeWaveformFromWork(pf, proc)
+                val finalFile = encodeTrack(s, proc)
+                proc.file = finalFile
+                proc.activeBytes = finalFile.length()
+                s.extraTracks.add(proc)
+            } catch (e: Throwable) {
+                orig.warnings.add("最终处理版保存失败：${e.message ?: "编码错误"}")
             }
         }
         // Remove the raw timeline work folder.
@@ -2265,7 +2467,10 @@ private fun computeWaveformFromWork(work: File, t: TrackPlan): List<Double> {
             put("sdk", s.sdk)
         })
         root.put("unprocessedSourceSupported", s.unprocessedSupported)
-        root.put("processingPolicy", "录音阶段应用层不做增益、降噪、混音、重采样或动态处理；每轨先写入原声时间线，停止时无损封装为 WAV/FLAC、裸流 RAW，或按所选码率编码为 AAC(.m4a)/Opus(.ogg)。增益、噪声门、低切、限幅仅用于用户主动发起的导出副本，原分轨文件保持不变。")
+        val procNote = if (s.extraTracks.isNotEmpty())
+            " 本次录音在录音台开启了实时处理链：原始分轨保持不变，另存一份全部处理完成后的最终处理版（文件名含「_处理版」），不保存任何中间阶段文件。"
+        else ""
+        root.put("processingPolicy", "录音阶段应用层默认不做增益、降噪、混音、重采样或动态处理；每轨先写入原声时间线，停止时无损封装为 WAV/FLAC、裸流 RAW，或按所选码率编码为 AAC(.m4a)/Opus(.ogg)。增益、噪声门、低切、限幅仅用于用户主动发起的导出副本，原分轨文件保持不变。" + procNote)
         root.put("splitPolicy", "每条分轨独立写文件；内置双麦由同一条立体声采集流按 L/R 拆分；外接声卡的多路输入同样拆分为独立分轨；每条分轨可独立设置录制规格与格式；暂停期间不写入静音填充，支持从时间线任意位置覆盖续录。")
 
         val tracksArr = JSONArray()
@@ -2298,10 +2503,13 @@ private fun computeWaveformFromWork(work: File, t: TrackPlan): List<Double> {
             so.put("warnings", JSONArray(st.warnings))
             streamsArr.put(so)
         }
-        for (t in s.tracks.sortedBy { it.index }) {
-            val st = s.streams.first { it.tracks.contains(t) }
+        for (t in (s.tracks + s.extraTracks).sortedBy { it.index }) {
+            val origin = if (t.isProcessed) (s.tracks.firstOrNull { it.trackId == t.sourceTrackId } ?: t) else t
+            val st = s.streams.first { it.tracks.contains(origin) }
             val o = JSONObject()
             o.put("id", t.trackId)
+            o.put("variant", if (t.isProcessed) "processed" else "original")
+            o.put("sourceTrackId", t.sourceTrackId)
             o.put("index", t.index)
             o.put("name", t.displayName)
             val dlName = t.downloadName.ifBlank { File(t.fileName).name }
@@ -2465,7 +2673,7 @@ private fun computeWaveformFromWork(work: File, t: TrackPlan): List<Double> {
             for (i in 0 until tracksArr.length()) {
                 val o = tracksArr.optJSONObject(i) ?: continue
                 val tId = o.optString("id")
-                val plan = s.tracks.firstOrNull { it.trackId == tId }
+                val plan = (s.tracks + s.extraTracks).firstOrNull { it.trackId == tId }
                     ?: throw EngineException("找不到待保存的分轨：$tId")
                 val src = plan.file ?: throw EngineException("分轨写入文件不可用：${plan.displayName}")
                 if (!src.exists()) throw EngineException("分轨文件缺失：${plan.displayName}")
@@ -2505,7 +2713,7 @@ private fun computeWaveformFromWork(work: File, t: TrackPlan): List<Double> {
             for (i in 0 until tracksArr.length()) {
                 val o = tracksArr.optJSONObject(i) ?: continue
                 val tId = o.optString("id")
-                val plan = s.tracks.firstOrNull { it.trackId == tId }
+                val plan = (s.tracks + s.extraTracks).firstOrNull { it.trackId == tId }
                     ?: throw EngineException("找不到待保存的分轨：$tId")
                 val src = plan.file ?: throw EngineException("分轨写入文件不可用：${plan.displayName}")
                 if (!src.exists()) throw EngineException("分轨文件缺失：${plan.displayName}")

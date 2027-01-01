@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../controller.dart';
 import '../models.dart';
+import '../sync_models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'multi_device_screen.dart';
 import 'session_detail_screen.dart';
 
 class LibraryScreen extends StatefulWidget {
@@ -21,6 +23,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   bool _loading = true;
   String? _openId;
   String? _busyId;
+  List<SyncSessionRow> _multiSessions = const <SyncSessionRow>[];
 
   void _toast(String msg) {
     if (!mounted) return;
@@ -89,16 +92,30 @@ class _LibraryScreenState extends State<LibraryScreen> {
     _initialLoad();
   }
 
+  Future<void> _loadMultiSessions() async {
+    try {
+      final r = await SyncBridge.listSessions();
+      if (!mounted || r['ok'] != true) return;
+      final rows = ((r['sessions'] as List?) ?? const <dynamic>[])
+          .whereType<Map>()
+          .map((e) => SyncSessionRow.fromMap(e.map((k, v) => MapEntry(k.toString(), v))))
+          .toList();
+      setState(() => _multiSessions = rows);
+    } catch (_) {}
+  }
+
   Future<void> _initialLoad() async {
     try {
       await widget.controller.refreshSessions();
     } catch (_) {}
+    await _loadMultiSessions();
     if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _refresh() async {
     HapticFeedback.selectionClick();
     await widget.controller.refreshSessions();
+    await _loadMultiSessions();
     if (!mounted) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
     messenger?.hideCurrentSnackBar();
@@ -164,6 +181,26 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 const SizedBox(height: 14),
                 _LibrarySummary(sessionCount: sessions.length, trackCount: totalTracks, totalBytes: totalBytes),
                 const SizedBox(height: 10),
+                if (_multiSessions.isNotEmpty) ...[
+                  Row(
+                    children: [
+                      Icon(Icons.devices_rounded, size: 16, color: AppColors.blue700),
+                      const SizedBox(width: 6),
+                      Text('多机协同会话', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.ink)),
+                      const SizedBox(width: 6),
+                      Expanded(child: Text('点进会话等待设备重连后可申请回传缺失轨道', textAlign: TextAlign.right, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.8, color: AppColors.muted))),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  ..._multiSessions.map((s) => _MultiSessionTile(
+                        session: s,
+                        onTap: () async {
+                          await openMultiDevice(context, widget.controller, autoOpenSessionId: s.sessionId);
+                          await _loadMultiSessions();
+                        },
+                      )),
+                  const SizedBox(height: 14),
+                ],
                 if (recording)
                   Padding(
                     padding: EdgeInsets.only(bottom: 10),
@@ -223,6 +260,57 @@ class _LibraryScreenState extends State<LibraryScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+class _MultiSessionTile extends StatelessWidget {
+  final SyncSessionRow session;
+  final VoidCallback onTap;
+  const _MultiSessionTile({required this.session, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final uploaded = session.trackCount;
+    final total = session.devices.length;
+    final missing = session.missingCount;
+    final names = session.devices.where((d) => !d.isMaster).map((d) => d.name).join('、');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.line)),
+            child: Row(children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(color: AppColors.sky100, borderRadius: BorderRadius.circular(11)),
+                child: Icon(missing > 0 ? Icons.sync_problem_rounded : Icons.check_circle_outline_rounded, size: 18, color: missing > 0 ? AppColors.orangeDeep : AppColors.blue700),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Expanded(child: Text(session.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.ink))),
+                    Text('$uploaded/$total 轨${missing > 0 ? ' · 缺 $missing' : ''}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: missing > 0 ? AppColors.orangeDeep : AppColors.blue700)),
+                  ]),
+                  const SizedBox(height: 2),
+                  Text('${session.timeLabel} · 会话码 ${session.code}${names.isEmpty ? '' : ' · 子设备：$names'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.3, color: AppColors.muted)),
+                  const SizedBox(height: 2),
+                  Text(session.isOpen ? '会话进行中 · 点此管理设备与对齐' : (missing > 0 ? '点此重新打开会话；原设备连上后可申请回传缺失轨道' : '点此查看会话或创建对齐多轨工程'), style: TextStyle(fontSize: 11, color: AppColors.muted)),
+                ]),
+              ),
+              Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.muted),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }

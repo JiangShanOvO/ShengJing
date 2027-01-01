@@ -9,6 +9,7 @@ import android.database.Cursor
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.OpenableColumns
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
@@ -35,6 +36,17 @@ class MainActivity : FlutterActivity() {
 
     private val engineListener: (Map<String, Any?>) -> Unit = { event ->
         try { eventSink?.success(event) } catch (_: Throwable) { }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        try { ShareInbox.acceptIntent(applicationContext, intent) } catch (_: Throwable) { }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        try { ShareInbox.acceptIntent(applicationContext, intent) } catch (_: Throwable) { }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -176,6 +188,46 @@ class MainActivity : FlutterActivity() {
                     val share = call.argument<Boolean>("share") ?: false
                     runAsync(result) { AnalysisPdf.export(applicationContext, json, share) }
                 }
+                "exportHealthPdf" -> {
+                    val json = call.argument<String>("json") ?: "{}"
+                    runAsync(result) { HealthPdf.export(applicationContext, json) }
+                }
+                "startEnvProbe" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val args = (call.arguments as? Map<String, Any?>) ?: emptyMap()
+                    RecorderEngine.startEnvironmentProbe(args) { res ->
+                        runOnUiThread { result.success(res) }
+                    }
+                }
+                "stopEnvProbe" -> result.success(RecorderEngine.stopEnvironmentProbe())
+                "syncHost", "syncJoin", "syncLeave", "syncPoll", "syncCommand", "syncStatus",
+                "syncRegisterLocalTrack", "syncUploadLocal", "syncRespondUpload", "syncRequestUpload",
+                "syncSetAutoUpload", "syncPlayTone", "syncListSessions", "syncOpenSession",
+                "syncBuildMulti", "syncSetOffset" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val args = (call.arguments as? Map<String, Any?>) ?: emptyMap()
+                    runAsync(result) {
+                        when (call.method) {
+                            "syncHost" -> SyncEngine.host(applicationContext, args)
+                            "syncJoin" -> SyncEngine.join(applicationContext, args)
+                            "syncLeave" -> SyncEngine.leave(applicationContext, args)
+                            "syncPoll" -> SyncEngine.poll(applicationContext, args)
+                            "syncCommand" -> SyncEngine.command(applicationContext, args)
+                            "syncStatus" -> SyncEngine.status(applicationContext, args)
+                            "syncRegisterLocalTrack" -> SyncEngine.registerLocalTrack(applicationContext, args)
+                            "syncUploadLocal" -> SyncEngine.uploadLocal(applicationContext, args)
+                            "syncRespondUpload" -> SyncEngine.respondUpload(applicationContext, args)
+                            "syncRequestUpload" -> SyncEngine.requestUpload(applicationContext, args)
+                            "syncSetAutoUpload" -> SyncEngine.setAutoUpload(applicationContext, args)
+                            "syncPlayTone" -> SyncEngine.playCalibrationTone(applicationContext, args)
+                            "syncListSessions" -> SyncEngine.listSessions(applicationContext, args)
+                            "syncOpenSession" -> SyncEngine.openSession(applicationContext, args)
+                            "syncBuildMulti" -> SyncEngine.buildMulti(applicationContext, args)
+                            "syncSetOffset" -> SyncEngine.setOffset(applicationContext, args)
+                            else -> mapOf("ok" to false, "error" to "未知同步操作")
+                        }
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
@@ -227,6 +279,61 @@ class MainActivity : FlutterActivity() {
                 openProjectImportPicker(result)
             } else {
                 runAsync(result) { StudioEngine.handle(applicationContext, call.method, args) }
+            }
+        }
+
+        // 0.2.3：下载 / 导出历史与跨应用文件流转
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "chenglu/export").setMethodCallHandler { call, result ->
+            val args = call.arguments as? Map<*, *> ?: emptyMap<String, Any?>()
+            try {
+                when (call.method) {
+                    "exportsList" -> runAsync(result) { ExportStore.list(applicationContext) }
+                    "exportsRename" -> runAsync(result) {
+                        ExportStore.rename(applicationContext, args["id"]?.toString() ?: "", args["name"]?.toString() ?: "")
+                    }
+                    "exportsDelete" -> runAsync(result) {
+                        ExportStore.delete(applicationContext, args["id"]?.toString() ?: "")
+                    }
+                    "exportsOpenExternal" -> runAsync(result) {
+                        ExportStore.openExternal(applicationContext, args["id"]?.toString() ?: "", args["share"] == true)
+                    }
+                    "exportsPdfInfo" -> runAsync(result) {
+                        ExportStore.pdfInfo(applicationContext, args["id"]?.toString() ?: "")
+                    }
+                    "exportsPdfPage" -> runAsync(result) {
+                        ExportStore.renderPdfPage(
+                            applicationContext,
+                            args["id"]?.toString() ?: "",
+                            (args["page"] as? Number)?.toInt() ?: 0,
+                            (args["width"] as? Number)?.toInt() ?: 900,
+                        )
+                    }
+                    "exportsReadBytes" -> runAsync(result) {
+                        val bytes = ExportStore.readBytes(applicationContext, args["id"]?.toString() ?: "")
+                        mapOf("ok" to (bytes != null), "bytes" to bytes)
+                    }
+                    "inboxList" -> result.success(ShareInbox.list(applicationContext))
+                    "inboxAck" -> runAsync(result) {
+                        val ids = (args["ids"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
+                        ShareInbox.ack(applicationContext, ids)
+                        mapOf("ok" to true)
+                    }
+                    "inboxClear" -> runAsync(result) {
+                        ShareInbox.clearAll(applicationContext)
+                        mapOf("ok" to true)
+                    }
+                    "inboxOpenExternal" -> runAsync(result) {
+                        ShareInbox.openExternal(applicationContext, call.argument<String>("id") ?: "", call.argument<Boolean>("share") == true)
+                    }
+                    "tasksLoad" -> result.success(mapOf("ok" to true, "json" to ExportStore.loadTasks(applicationContext)))
+                    "tasksSave" -> runAsync(result) {
+                        ExportStore.saveTasks(applicationContext, args["json"]?.toString() ?: "[]")
+                        mapOf("ok" to true)
+                    }
+                    else -> result.notImplemented()
+                }
+            } catch (t: Throwable) {
+                result.success(mapOf("ok" to false, "error" to (t.message ?: "操作失败")))
             }
         }
 
@@ -300,6 +407,12 @@ class MainActivity : FlutterActivity() {
                         val src = java.io.File(path)
                         if (!src.exists()) throw IllegalStateException("文件不存在")
                         val saved = AudioLab.saveToDownloads(applicationContext, rel, name, mime, src)
+                        val ws = call.argument<String>("workspace") ?: ""
+                        if (ws.isNotBlank()) {
+                            try {
+                                ExportStore.register(applicationContext, rel, name, mime, saved.second, ws)
+                            } catch (_: Throwable) { }
+                        }
                         result.success(mapOf("ok" to true, "path" to saved.first))
                     } catch (t: Throwable) {
                         result.success(mapOf("ok" to false, "error" to (t.message ?: "保存失败")))
@@ -653,7 +766,7 @@ class MainActivity : FlutterActivity() {
         val isMidi = kind == "midi"
         val mime = when (kind) {
             "video" -> "video/*"
-            "midi" -> "*/*"
+            "midi", "preset" -> "*/*"
             else -> "audio/*"
         }
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {

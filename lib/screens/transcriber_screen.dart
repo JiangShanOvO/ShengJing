@@ -11,6 +11,7 @@ import '../composer_engine.dart';
 import '../composer_projects.dart';
 import '../live_models.dart';
 import '../live_transcribe_bridge.dart';
+import '../melody_draft.dart';
 import '../midi_file.dart';
 import '../native_files.dart';
 import '../notation_painter.dart';
@@ -18,6 +19,7 @@ import '../score_pdf.dart';
 import '../studio_models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'melody_draft_screen.dart';
 
 /// 扒谱器（离线听音记谱）：
 /// 选一个单轨/多轨工程或导入音频 → 原生音高识别给出音符与音高轨迹 → 在钢琴卷帘里增删改 →
@@ -838,6 +840,33 @@ class _TranscriberScreenState extends State<TranscriberScreen> {
     }
   }
 
+  Future<void> _toMelodyDraft() async {
+    if (_notes.isEmpty || _busy) return;
+    final draft = MelodyDraft.fromScoreNotes(
+      _notes,
+      rawNotes: _rawNotes,
+      title: _name.isEmpty ? '扒谱旋律草稿' : _name,
+      bpm: _bpm,
+      keyPc: _keyPc,
+      sourceType: 'transcribe',
+      sourceInfo: _name,
+    );
+    final edited = await openMelodyDraft(context, draft);
+    if (edited == null || !mounted) return;
+    setState(() {
+      _notes
+        ..clear()
+        ..addAll(edited.toScoreNotes());
+      _bpm = edited.bpm.clamp(50.0, 200.0);
+      _keyPc = edited.keyPc;
+      _rawNotes.clear();
+      _sel = null;
+      _scoreActive = true;
+      _bpmAuto = false;
+      _msg = '旋律草稿已更新：下方乐谱、MIDI、PDF 与编曲工程都会使用修正后的音符。';
+    });
+  }
+
   Future<void> _saveAsComposerProject() async {
     if (_notes.isEmpty || _busy) return;
     _setBusy(true, '正在保存为编曲工程…');
@@ -1333,6 +1362,10 @@ class _TranscriberScreenState extends State<TranscriberScreen> {
                 const SizedBox(height: 7),
                 Row(children: [
                   _btn(key: const ValueKey('transcriber_pdf'), label: '导出乐谱 PDF', icon: Icons.picture_as_pdf_rounded, color: AppColors.blue800, onTap: (_busy || _notes.isEmpty) ? null : _exportPdf),
+                ]),
+                const SizedBox(height: 7),
+                Row(children: [
+                  _btn(key: const ValueKey('transcriber_draft'), label: '转为旋律草稿', icon: Icons.edit_note_rounded, color: AppColors.blue700, onTap: (_busy || _notes.isEmpty) ? null : _toMelodyDraft),
                 ]),
                 if (_busy || _msg != null) ...[
                   const SizedBox(height: 9),

@@ -98,6 +98,10 @@ class RecorderBridge {
   Future<Map<String, dynamic>> analyzeAudio(List<Map<String, dynamic>> files) =>
       _invoke('analyzeAudio', <String, dynamic>{'files': files});
   Future<Map<String, dynamic>> convertAudio(Map<String, dynamic> args) => _invoke('convertAudio', args);
+  Future<Map<String, dynamic>> exportHealthPdf(String json) =>
+      _invoke('exportHealthPdf', <String, dynamic>{'json': json});
+  Future<Map<String, dynamic>> startEnvProbe(Map<String, dynamic> args) => _invoke('startEnvProbe', args);
+  Future<Map<String, dynamic>> stopEnvProbe() => _invoke('stopEnvProbe');
   Future<Map<String, dynamic>> exportAnalysisPdf(String json, {bool share = false}) =>
       _invoke('exportAnalysisPdf', <String, dynamic>{'json': json, 'share': share});
 

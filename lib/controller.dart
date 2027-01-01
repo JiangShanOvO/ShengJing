@@ -7,6 +7,7 @@ import 'bridge.dart';
 import 'error_text.dart';
 import 'log.dart';
 import 'models.dart';
+import 'recording_processing.dart';
 
 enum RecorderPhase { idle, preparing, recording, paused, resuming, stopping }
 
@@ -113,6 +114,99 @@ class RecorderController extends ChangeNotifier {
   bool screenAudioEnabled = false;
   bool screenCaptureGranted = false;
   bool screenCaptureSupported = true;
+
+  // 0.2.3 录音台实时处理链（全局默认 + 按音轨 slotKey 覆盖）
+  RecordingProcessingConfig processing = const RecordingProcessingConfig();
+  final Map<String, RecordingProcessingConfig> trackProcessing = <String, RecordingProcessingConfig>{};
+
+  RecordingProcessingConfig processingFor(String? slotKey) {
+    if (slotKey != null && trackProcessing.containsKey(slotKey)) return trackProcessing[slotKey]!;
+    return processing;
+  }
+
+  void setProcessing(RecordingProcessingConfig cfg) {
+    processing = cfg;
+    notifyListeners();
+  }
+
+  void setTrackProcessing(String slotKey, RecordingProcessingConfig cfg) {
+    trackProcessing[slotKey] = cfg;
+    notifyListeners();
+  }
+
+  void clearTrackProcessing(String slotKey) {
+    trackProcessing.remove(slotKey);
+    notifyListeners();
+  }
+
+  /// 环境检测（只测当前选择的设备；不写文件）。调用方必须处理返回结果。
+  Future<EnvProbeResult> runEnvProbe({bool clapTest = true}) async {
+    final res = await _bridge.startEnvProbe(<String, dynamic>{
+      'deviceKeys': selectedKeys.toList(),
+      'clapTest': clapTest,
+      'maxSec': 11,
+    });
+    return EnvProbeResult.fromMap(res);
+  }
+
+  Future<void> stopEnvProbe() async {
+    try { await _bridge.stopEnvProbe(); } catch (_) {}
+  }
+
+  /// 把环境检测的某个模块建议写入指定音轨（slotKey 为空则写全局配置）。
+  RecordingProcessingConfig applyEnvSuggestion(EnvSuggestion s, RecordingProcessingConfig base) {
+    final m = s.raw;
+    double d(String k, double def) => m[k] is num ? (m[k] as num).toDouble() : def;
+    switch (s.key) {
+      case 'denoise':
+        return base.copyWith(
+          totalEnabled: true,
+          denoiseEnabled: m['available'] == true,
+          denoiseLevel: (m['level'] is num ? (m['level'] as num).toInt() : 1).clamp(1, 3),
+          noiseFloorDb: m['noiseFloorDb'] is num ? (m['noiseFloorDb'] as num).toDouble() : base.noiseFloorDb,
+        );
+      case 'gain':
+        if (m['adcClipped'] == true) {
+          return base.copyWith(gainEnabled: false, gainDb: 0.0);
+        }
+        return base.copyWith(
+          totalEnabled: true,
+          gainEnabled: m['available'] == true,
+          gainDb: d('gainDb', 0.0).clamp(-24.0, 36.0),
+        );
+      case 'eq':
+        final on = m['available'] == true && m['enabled'] == true;
+        return base.copyWith(
+          totalEnabled: true,
+          eqEnabled: on,
+          eqHighpassHz: d('highpassHz', 80.0).clamp(20.0, 400.0),
+          eqLowShelfDb: d('lowShelfDb', 0.0).clamp(-12.0, 12.0),
+          eqHighShelfHz: d('highShelfHz', 6000.0).clamp(2000.0, 12000.0),
+          eqHighShelfDb: d('highShelfDb', 0.0).clamp(-12.0, 12.0),
+        );
+      case 'reverb':
+        final on = m['available'] == true && m['enabled'] == true;
+        return base.copyWith(
+          totalEnabled: true,
+          reverbEnabled: on,
+          reverbMix: d('mix', 0.0).clamp(0.0, 0.8),
+          reverbDecayMs: d('decayMs', 800.0).clamp(100.0, 3000.0),
+          reverbPredelayMs: d('predelayMs', 15.0).clamp(0.0, 80.0),
+          reverbSize: d('size', 0.5).clamp(0.1, 1.0),
+        );
+      default:
+        return base;
+    }
+  }
+
+  RecordingProcessingConfig applyAllEnvSuggestions(EnvProbeResult r, RecordingProcessingConfig base) {
+    var cfg = base;
+    for (final key in const ['denoise', 'gain', 'eq', 'reverb']) {
+      final s = r.suggestions[key];
+      if (s != null) cfg = applyEnvSuggestion(s, cfg);
+    }
+    return cfg;
+  }
 
   // Pause + overwrite-resume position (ms) and its upper bound.
   int overwriteMs = 0;
@@ -976,6 +1070,8 @@ int _negotiateRate(InputDevice d, int requested) {
         'monitor': monitorEnabled,
         'screenAudio': screenAudioEnabled && screenCaptureGranted,
         'trackSpecs': _trackSpecsArgs(),
+        'processing': processing.toNativeMap(),
+        'trackProcessing': trackProcessing.map((k, v) => MapEntry<String, dynamic>(k, v.toNativeMap())),
       };
 
   /// 多设备独立采集预检结果（最近一次）。

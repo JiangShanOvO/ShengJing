@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -7,8 +9,10 @@ import 'dart:ui' show FontFeature;
 import 'package:material_ui/material_ui.dart';
 import '../error_text.dart';
 
+import '../bridge.dart';
 import '../controller.dart';
 import '../models.dart';
+import '../native_files.dart';
 import '../studio_models.dart';
 import '../widgets/studio_kit.dart';
 import '../widgets/studio_overview.dart';
@@ -2376,6 +2380,98 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     {'key': 'normalize', 'title': '峰值标准化', 'sub': '把峰值归一化到目标 dBFS', 'icon': Icons.straighten_rounded, 'color': StudioColors.green},
   ];
 
+  String _fnv1a(String s) {
+    var h = 0x811c9dc5;
+    for (final c in utf8.encode(s)) {
+      h ^= c;
+      h = (h * 0x01000193) & 0xffffffff;
+    }
+    return h.toRadixString(16).padLeft(8, '0');
+  }
+
+  Future<void> _exportPreset(Map<String, dynamic> p) async {
+    try {
+      final name = p['name']?.toString() ?? '预设';
+      final safe = name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_').trim().isEmpty ? '预设' : name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_').trim();
+      final presetBody = <String, dynamic>{
+        'name': name,
+        'desc': p['desc']?.toString() ?? '',
+        'category': p['category']?.toString() ?? (p['builtin'] == true ? '内置' : '自定义'),
+        'tags': p['tags'] is List ? p['tags'] : <String>[],
+        'chain': p['chain'] is Map ? Map<String, dynamic>.from(p['chain'] as Map) : <String, dynamic>{},
+      };
+      final exportObj = <String, dynamic>{
+        'format': 'shengjing-preset',
+        'schemaVersion': 1,
+        'app': '声镜',
+        'exportedAt': DateTime.now().toIso8601String(),
+        'preset': presetBody,
+        'checksum': _fnv1a(jsonEncode(presetBody)),
+      };
+      final tmpDir = Directory.systemTemp.createTempSync('sjpreset_');
+      final f = File('${tmpDir.path}/$safe.sjpreset');
+      await f.writeAsString(const JsonEncoder.withIndent('  ').convert(exportObj), flush: true);
+      final saved = await NativeFiles.saveToDownloads(f.path, name: '$safe.sjpreset', mime: 'application/json', dir: '声镜/预设', workspace: 'preset');
+      try { tmpDir.deleteSync(recursive: true); } catch (_) {}
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(saved != null ? '已导出预设到：$saved' : '导出预设失败：无法写入下载目录')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('导出预设失败：$e')));
+    }
+  }
+
+  Future<Map<String, dynamic>?> _importPreset() async {
+    try {
+      final res = await RecorderBridge().openDocumentPicker(kind: 'preset', multiple: false);
+      if (res['ok'] != true) {
+        if (res['cancelled'] != true && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res['error']?.toString() ?? '未选择文件')));
+        }
+        return null;
+      }
+      final files = (res['files'] as List?)?.whereType<Map>().toList() ?? <Map>[];
+      if (files.isEmpty) return null;
+      final path = files.first['path']?.toString() ?? '';
+      final bytes = await NativeFiles.readBytes(path);
+      if (bytes == null || bytes.isEmpty) throw '无法读取所选文件';
+      if (bytes.length > 512 * 1024) throw '预设文件过大（超过 512 KB），不像是有效的 .sjpreset 文件';
+      final text = utf8.decode(bytes);
+      Map<String, dynamic> root;
+      try {
+        final decoded = jsonDecode(text);
+        if (decoded is! Map) throw '格式不是 JSON 对象';
+        root = Map<String, dynamic>.from(decoded);
+      } catch (_) {
+        throw '预设文件不是有效的 JSON，无法导入';
+      }
+      if (root['format'] != 'shengjing-preset') throw '这不是声镜效果链预设文件（缺少 format=shengjing-preset）';
+      final schema = (root['schemaVersion'] as num?)?.toInt() ?? 1;
+      if (schema > 1) throw '预设文件版本过高（schemaVersion=$schema），请升级声镜后再导入';
+      final preset = root['preset'];
+      if (preset is! Map || preset['chain'] is! Map) throw '预设文件缺少效果链内容';
+      final cs = root['checksum']?.toString();
+      if (cs != null && cs.isNotEmpty) {
+        final expect = _fnv1a(jsonEncode(preset));
+        if (expect != cs) throw '预设文件校验失败：内容可能已损坏或被修改';
+      }
+      final updated = await widget.bridge.importPreset(text);
+      if (mounted) {
+        final warnings = (updated['warnings'] as List?)?.map((e) => e.toString()).toList() ?? <String>[];
+        final imported = updated['imported'] is Map ? Map<String, dynamic>.from(updated['imported'] as Map) : null;
+        final msg = StringBuffer('已导入预设「${imported?['name'] ?? '导入的预设'}」');
+        if (warnings.isNotEmpty) msg.write('；${warnings.join('；')}');
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg.toString())));
+      }
+      return updated;
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e, fallback: '导入预设失败'))));
+      }
+      return null;
+    }
+  }
+
   Future<void> _openPresetSheet() async {
     Map<String, dynamic> data;
     try {
@@ -2388,18 +2484,26 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
     }
     if (!mounted) return;
     var current = data;
+    final searchCtrl = TextEditingController();
+    var query = '';
+    var filter = 'all'; // all | custom | builtin
     final applied = await showStudioSheet<Map<String, dynamic>>(
       context,
-      title: '效果机架预设',
-      subtitle: '内置 10 套人声/修复预设 + 自定义预设；应用后可在机架内继续逐项微调，确认后再“应用到音频”',
-      maxHeightFactor: 0.82,
+      title: '效果链预设库',
+      subtitle: '保存/载入完整效果机架；点按载入不会立刻改写音频，确认后再“应用到音频”。支持导出/导入 .sjpreset',
+      maxHeightFactor: 0.86,
       child: StatefulBuilder(builder: (ctx, setSheet) {
         Future<void> saveCurrent() async {
           final name = await showRenameDialog(ctx, '', title: '预设名称');
           if (name == null || name.trim().isEmpty) return;
+          const finalDesc = '自定义预设 · 保存自当前效果机架';
           try {
-            final updated = await widget.bridge.savePreset(name.trim(), '自定义预设 · 保存自当前效果机架', _chain);
+            final updated = await widget.bridge.savePreset(name.trim(), finalDesc, _chain, category: '自定义');
             setSheet(() => current = updated);
+            if (mounted) {
+              final existed = ((data['custom'] as List?) ?? const []).any((e) => e is Map && e['name'] == name.trim());
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(existed ? '同名预设已覆盖（包含各模块开关状态与全部参数）' : '已保存预设「${name.trim()}」')));
+            }
           } catch (e) {
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e, fallback: '保存预设失败'))));
@@ -2407,12 +2511,77 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
           }
         }
 
+        Future<void> doAction(String action, Map<String, dynamic> p) async {
+          final id = p['id']?.toString() ?? '';
+          final name = p['name']?.toString() ?? '未命名预设';
+          try {
+            if (action == 'apply') {
+              Navigator.pop(ctx, p);
+              return;
+            }
+            if (action == 'update') {
+              final ok = await showConfirmDialog(ctx, title: '更新预设', message: '用当前机架参数与开关状态覆盖「$name」？', confirmText: '更新');
+              if (ok != true) return;
+              final updated = await widget.bridge.updatePreset(id, _chain, desc: p['desc']?.toString());
+              setSheet(() => current = updated);
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('已更新预设「$name」')));
+            } else if (action == 'rename') {
+              final newName = await showRenameDialog(ctx, name, title: '重命名预设');
+              if (newName == null || newName.trim().isEmpty || newName.trim() == name) return;
+              final updated = await widget.bridge.renamePreset(id, newName.trim());
+              setSheet(() => current = updated);
+            } else if (action == 'duplicate') {
+              final updated = await widget.bridge.duplicatePreset(id);
+              setSheet(() => current = updated);
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('已复制为自定义预设，可修改参数')));
+            } else if (action == 'export') {
+              await _exportPreset(p);
+            } else if (action == 'delete') {
+              final ok = await showConfirmDialog(ctx, title: '删除预设', message: '删除自定义预设「$name」？', confirmText: '删除', danger: true);
+              if (ok != true) return;
+              final updated = await widget.bridge.deletePreset(id);
+              setSheet(() => current = updated);
+            }
+          } catch (e) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e, fallback: '操作失败'))));
+            }
+          }
+        }
+
         List<Map<String, dynamic>> castList(dynamic v) => (v is List) ? v.whereType<Map>().map((e) => asStringMap(e)).toList() : <Map<String, dynamic>>[];
         final builtin = castList(current['builtin']);
         final custom = castList(current['custom']);
+        bool match(Map<String, dynamic> p) {
+          if (filter == 'custom' && p['builtin'] == true) return false;
+          if (filter == 'builtin' && p['builtin'] != true) return false;
+          if (query.isEmpty) return true;
+          final hay = '${p['name'] ?? ''} ${p['desc'] ?? ''} ${(p['tags'] is List) ? (p['tags'] as List).join(' ') : ''}'.toLowerCase();
+          return hay.contains(query.toLowerCase());
+        }
+
+        Widget chip(String key, String label, int count) {
+          final sel = filter == key;
+          return InkWell(
+            borderRadius: BorderRadius.circular(100),
+            onTap: () => setSheet(() => filter = key),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+              decoration: BoxDecoration(
+                color: sel ? StudioColors.cyan.withValues(alpha: 0.22) : StudioColors.panel,
+                borderRadius: BorderRadius.circular(100),
+                border: Border.all(color: sel ? StudioColors.cyan : StudioColors.line),
+              ),
+              child: Text('$label $count', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: sel ? StudioColors.cyan : StudioColors.soft)),
+            ),
+          );
+        }
+
         Widget tile(Map<String, dynamic> p, {required bool isBuiltin}) {
           final name = p['name']?.toString() ?? '未命名预设';
           final desc = p['desc']?.toString() ?? '';
+          final tags = (p['tags'] is List) ? (p['tags'] as List).map((e) => e.toString()).where((e) => e.isNotEmpty).take(4).toList() : <String>[];
+          final category = p['category']?.toString() ?? (isBuiltin ? '内置' : '自定义');
           return Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Material(
@@ -2422,7 +2591,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
                 borderRadius: BorderRadius.circular(14),
                 onTap: () => Navigator.pop(ctx, p),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 11, 8, 11),
+                  padding: const EdgeInsets.fromLTRB(12, 11, 4, 11),
                   child: Row(children: [
                     Container(
                       width: 34,
@@ -2442,34 +2611,37 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                             decoration: BoxDecoration(color: StudioColors.line.withValues(alpha: 0.8), borderRadius: BorderRadius.circular(5)),
-                            child: Text(isBuiltin ? '内置' : '自定义', style: TextStyle(fontSize: 9, color: StudioColors.soft, fontWeight: FontWeight.w600)),
+                            child: Text(isBuiltin ? '内置 · 只读' : category, style: TextStyle(fontSize: 9, color: StudioColors.soft, fontWeight: FontWeight.w600)),
                           ),
                         ]),
                         if (desc.isNotEmpty) ...[
                           const SizedBox(height: 3),
-                          Text(desc, style: TextStyle(fontSize: 10.5, color: StudioColors.muted, height: 1.35)),
+                          Text(desc, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: StudioColors.muted, height: 1.35)),
+                        ],
+                        if (tags.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Wrap(spacing: 4, runSpacing: 3, children: tags.map((t) => Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                            decoration: BoxDecoration(color: StudioColors.cyan.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
+                            child: Text('#$t', style: TextStyle(fontSize: 9, color: StudioColors.cyan, fontWeight: FontWeight.w600)),
+                          )).toList()),
                         ],
                       ]),
                     ),
-                    if (!isBuiltin)
-                      StudioIcon(
-                        icon: Icons.delete_outline_rounded,
-                        color: StudioColors.coral,
-                        onTap: () async {
-                          final ok = await showConfirmDialog(ctx, title: '删除预设', message: '删除自定义预设「$name」？', confirmText: '删除', danger: true);
-                          if (ok != true) return;
-                          try {
-                            final updated = await widget.bridge.deletePreset(p['id']?.toString() ?? '');
-                            setSheet(() => current = updated);
-                          } catch (e) {
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e, fallback: '删除预设失败'))));
-                            }
-                          }
-                        },
-                      )
-                    else
-                      Icon(Icons.chevron_right_rounded, color: StudioColors.muted, size: 20),
+                    PopupMenuButton<String>(
+                      tooltip: '预设操作',
+                      color: StudioColors.panel,
+                      icon: Icon(Icons.more_horiz_rounded, color: StudioColors.muted, size: 20),
+                      onSelected: (a) => doAction(a, p),
+                      itemBuilder: (_) => [
+                        PopupMenuItem(value: 'apply', child: Text('应用（载入机架）', style: TextStyle(fontSize: 12.5, color: StudioColors.ink))),
+                        if (!isBuiltin) PopupMenuItem(value: 'update', child: Text('更新为当前机架', style: TextStyle(fontSize: 12.5, color: StudioColors.ink))),
+                        if (!isBuiltin) PopupMenuItem(value: 'rename', child: Text('重命名', style: TextStyle(fontSize: 12.5, color: StudioColors.ink))),
+                        PopupMenuItem(value: 'duplicate', child: Text(isBuiltin ? '复制为自定义预设' : '复制', style: TextStyle(fontSize: 12.5, color: StudioColors.ink))),
+                        PopupMenuItem(value: 'export', child: Text('导出 .sjpreset', style: TextStyle(fontSize: 12.5, color: StudioColors.ink))),
+                        if (!isBuiltin) PopupMenuItem(value: 'delete', child: Text('删除', style: TextStyle(fontSize: 12.5, color: StudioColors.coral))),
+                      ],
+                    ),
                   ]),
                 ),
               ),
@@ -2477,32 +2649,77 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
           );
         }
 
+        final filteredCustom = custom.where(match).toList();
+        final filteredBuiltin = builtin.where(match).toList();
         return Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+            child: Column(children: [
+              Row(children: [
+                Expanded(child: StudioButton(label: '保存当前机架为预设', icon: Icons.bookmark_add_rounded, onTap: saveCurrent)),
+                const SizedBox(width: 8),
+                StudioButton(label: '导入', icon: Icons.file_download_outlined, onTap: () async {
+                  final updated = await _importPreset();
+                  if (updated != null) setSheet(() => current = updated);
+                }),
+              ]),
+              const SizedBox(height: 8),
+              TextField(
+                controller: searchCtrl,
+                style: TextStyle(fontSize: 12.5, color: StudioColors.ink),
+                decoration: InputDecoration(
+                  hintText: '搜索预设名称、说明或标签',
+                  hintStyle: TextStyle(fontSize: 12, color: StudioColors.muted),
+                  prefixIcon: Icon(Icons.search_rounded, size: 18, color: StudioColors.muted),
+                  isDense: true,
+                  filled: true,
+                  fillColor: StudioColors.panel,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: StudioColors.line)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: StudioColors.line)),
+                ),
+                onChanged: (v) => setSheet(() => query = v.trim()),
+              ),
+              const SizedBox(height: 8),
+              Row(children: [
+                chip('all', '全部', custom.length + builtin.length),
+                const SizedBox(width: 6),
+                chip('custom', '我的', custom.length),
+                const SizedBox(width: 6),
+                chip('builtin', '内置', builtin.length),
+              ]),
+            ]),
+          ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
               children: [
-                StudioButton(label: '保存当前机架为预设', icon: Icons.bookmark_add_rounded, onTap: saveCurrent),
-                const SizedBox(height: 10),
-                if (custom.isNotEmpty) ...[
-                  Text('自定义预设', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: StudioColors.amber, letterSpacing: 0.5)),
-                  const SizedBox(height: 6),
-                  ...custom.map((p) => tile(p, isBuiltin: false)),
+                if (filter != 'builtin') ...[
+                  if (custom.isNotEmpty) Text('我的预设（可增删改）', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: StudioColors.amber, letterSpacing: 0.5)),
+                  if (custom.isNotEmpty) const SizedBox(height: 6),
+                  ...filteredCustom.map((p) => tile(p, isBuiltin: false)),
+                  if (filteredCustom.isEmpty) Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text(query.isEmpty ? '还没有自定义预设：保存当前机架后即可在此更新、重命名、复制或导出。' : '没有匹配「$query」的自定义预设', style: TextStyle(fontSize: 11.2, color: StudioColors.muted, height: 1.4)),
+                  ),
                   const SizedBox(height: 4),
                 ],
-                Text('内置预设', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: StudioColors.cyan, letterSpacing: 0.5)),
-                const SizedBox(height: 6),
-                ...builtin.map((p) => tile(p, isBuiltin: true)),
+                if (filter != 'custom') ...[
+                  Text('内置预设（只读，可复制为自定义预设）', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: StudioColors.cyan, letterSpacing: 0.5)),
+                  const SizedBox(height: 6),
+                  ...filteredBuiltin.map((p) => tile(p, isBuiltin: true)),
+                  if (filteredBuiltin.isEmpty) Text('没有匹配「$query」的内置预设', style: TextStyle(fontSize: 11.2, color: StudioColors.muted)),
+                ],
               ],
             ),
           ),
           Padding(
             padding: EdgeInsets.fromLTRB(14, 6, 14, 10 + MediaQuery.of(context).padding.bottom * 0.3),
-            child: Text('点按预设即可载入机架；预设只填写参数，不会立刻改写音频。', style: TextStyle(fontSize: 10.5, color: StudioColors.muted)),
+            child: Text('点按预设载入机架；右上角 ··· 可更新为当前机架/重命名/复制/导出/删除。导出格式 .sjpreset 只含参数与开关，不含任何音频。', style: TextStyle(fontSize: 10.5, color: StudioColors.muted)),
           ),
         ]);
       }),
     );
+    searchCtrl.dispose();
     if (applied == null || !mounted) return;
     _c.refresh(() {
       _chain = cloneChain(applied['chain']);

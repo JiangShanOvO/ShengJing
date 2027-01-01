@@ -3669,11 +3669,36 @@ private class PitchEv {
         presetsFile(ctx).writeText(arr.toString(2), Charsets.UTF_8)
     }
 
+    private fun presetTags(raw: Any?): List<String> =
+        (raw as? List<*>)?.mapNotNull { it?.toString()?.trim()?.takeIf { s -> s.isNotEmpty() } }?.distinct()?.take(12) ?: emptyList()
+
+    private fun normalizedStoredPreset(raw: Map<String, Any?>): MutableMap<String, Any?> {
+        val now = nowStr()
+        val out = LinkedHashMap<String, Any?>(raw)
+        out["builtin"] = false
+        out["schemaVersion"] = (raw["schemaVersion"] as? Number)?.toInt() ?: 1
+        out["category"] = raw["category"]?.toString()?.ifBlank { "自定义" } ?: "自定义"
+        out["tags"] = presetTags(raw["tags"])
+        out["createdAt"] = raw["createdAt"]?.toString()?.ifBlank { raw["updatedAt"]?.toString() ?: now } ?: now
+        out["updatedAt"] = raw["updatedAt"]?.toString()?.ifBlank { now } ?: now
+        if (out["desc"] == null) out["desc"] = "自定义预设"
+        return out
+    }
+
     fun getPresets(ctx: Context): Map<String, Any?> = mapOf(
         "ok" to true,
+        "schemaVersion" to 1,
         "defaults" to defaultChain(),
-        "builtin" to builtinPresets(),
-        "custom" to loadCustomPresets(ctx).toList(),
+        "builtin" to builtinPresets().map { p ->
+            val m = LinkedHashMap<String, Any?>(p)
+            m["schemaVersion"] = 1
+            m["category"] = "内置"
+            m["tags"] = emptyList<String>()
+            m["createdAt"] = ""
+            m["updatedAt"] = ""
+            m
+        },
+        "custom" to loadCustomPresets(ctx).map { normalizedStoredPreset(it) },
     )
 
     fun savePreset(ctx: Context, args: Map<String, Any?>): Map<String, Any?> {
@@ -3682,21 +3707,239 @@ private class PitchEv {
         val desc = args["desc"]?.toString()?.trim().orEmpty().ifEmpty { "自定义预设" }
         val chain = chainFrom(args["chain"])
         if (chain.isEmpty()) throw IllegalStateException("预设参数为空")
-        val list = loadCustomPresets(ctx)
+        val list = loadCustomPresets(ctx).map { normalizedStoredPreset(it) }.toMutableList()
+        val now = nowStr()
         val existingIdx = list.indexOfFirst { it["name"]?.toString() == name }
         val id = if (existingIdx >= 0) list[existingIdx]["id"]?.toString() ?: "custom_${UUID.randomUUID().toString().take(8)}" else "custom_${UUID.randomUUID().toString().take(8)}"
-        val item = linkedMapOf<String, Any?>("id" to id, "name" to name, "desc" to desc, "builtin" to false, "chain" to chain, "updatedAt" to nowStr())
+        val prev = if (existingIdx >= 0) list[existingIdx] else null
+        val item = linkedMapOf<String, Any?>(
+            "id" to id, "name" to name, "desc" to desc, "builtin" to false,
+            "schemaVersion" to 1,
+            "category" to (args["category"]?.toString()?.trim()?.ifEmpty { null } ?: prev?.get("category") ?: "自定义"),
+            "tags" to presetTags(args["tags"] ?: prev?.get("tags")),
+            "createdAt" to (prev?.get("createdAt")?.toString()?.ifBlank { now } ?: now),
+            "updatedAt" to now,
+            "chain" to chain,
+        )
         if (existingIdx >= 0) list[existingIdx] = item else list.add(item)
         saveCustomPresets(ctx, list)
         return getPresets(ctx)
     }
 
+    fun renamePreset(ctx: Context, args: Map<String, Any?>): Map<String, Any?> {
+        val id = args["id"]?.toString() ?: throw IllegalStateException("缺少预设 ID")
+        val name = args["name"]?.toString()?.trim().orEmpty()
+        if (name.isEmpty()) throw IllegalStateException("请输入预设名称")
+        val list = loadCustomPresets(ctx).map { normalizedStoredPreset(it) }.toMutableList()
+        val idx = list.indexOfFirst { it["id"]?.toString() == id }
+        if (idx < 0) throw IllegalStateException("预设不存在，可能已被删除")
+        if (list.anyIndexed { i, p -> i != idx && p["name"]?.toString() == name }) throw IllegalStateException("已存在同名预设「$name」")
+        list[idx]["name"] = name
+        list[idx]["updatedAt"] = nowStr()
+        saveCustomPresets(ctx, list)
+        return getPresets(ctx)
+    }
+
+    private inline fun <T> List<T>.anyIndexed(pred: (Int, T) -> Boolean): Boolean {
+        for (i in indices) if (pred(i, this[i])) return true
+        return false
+    }
+
+    fun updatePreset(ctx: Context, args: Map<String, Any?>): Map<String, Any?> {
+        val id = args["id"]?.toString() ?: throw IllegalStateException("缺少预设 ID")
+        val list = loadCustomPresets(ctx).map { normalizedStoredPreset(it) }.toMutableList()
+        val idx = list.indexOfFirst { it["id"]?.toString() == id }
+        if (idx < 0) throw IllegalStateException("预设不存在，可能已被删除")
+        val chain = chainFrom(args["chain"])
+        if (chain.isEmpty()) throw IllegalStateException("预设参数为空")
+        list[idx]["chain"] = chain
+        args["desc"]?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { list[idx]["desc"] = it }
+        args["category"]?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { list[idx]["category"] = it }
+        if (args.containsKey("tags")) list[idx]["tags"] = presetTags(args["tags"])
+        list[idx]["updatedAt"] = nowStr()
+        saveCustomPresets(ctx, list)
+        return getPresets(ctx)
+    }
+
+    fun duplicatePreset(ctx: Context, args: Map<String, Any?>): Map<String, Any?> {
+        val srcId = args["id"]?.toString() ?: throw IllegalStateException("缺少预设 ID")
+        val all = builtinPresets().map { normalizedStoredPreset(it).also { m -> m["builtin"] = true } } +
+            loadCustomPresets(ctx).map { normalizedStoredPreset(it) }
+        val src = all.firstOrNull { it["id"]?.toString() == srcId } ?: throw IllegalStateException("预设不存在，可能已被删除")
+        val custom = loadCustomPresets(ctx).map { normalizedStoredPreset(it) }.toMutableList()
+        val baseName = "${src["name"]?.toString() ?: "预设"} 副本"
+        var name = baseName
+        var n = 2
+        while (custom.any { it["name"]?.toString() == name }) { name = "$baseName $n"; n++ }
+        val now = nowStr()
+        val item = linkedMapOf<String, Any?>(
+            "id" to "custom_${UUID.randomUUID().toString().take(8)}",
+            "name" to name,
+            "desc" to (src["desc"]?.toString() ?: "自定义预设"),
+            "builtin" to false,
+            "schemaVersion" to 1,
+            "category" to (if (src["builtin"] == true) "复制自内置" else (src["category"]?.toString() ?: "自定义")),
+            "tags" to presetTags(src["tags"]),
+            "createdAt" to now,
+            "updatedAt" to now,
+            "chain" to deepCopyMap(chainFrom(src["chain"])),
+        )
+        custom.add(item)
+        saveCustomPresets(ctx, custom)
+        return getPresets(ctx)
+    }
+
     fun deletePreset(ctx: Context, args: Map<String, Any?>): Map<String, Any?> {
         val id = args["id"]?.toString() ?: throw IllegalStateException("缺少预设 ID")
-        val list = loadCustomPresets(ctx)
+        val list = loadCustomPresets(ctx).map { normalizedStoredPreset(it) }.toMutableList()
         list.removeAll { it["id"]?.toString() == id }
         saveCustomPresets(ctx, list)
         return getPresets(ctx)
+    }
+
+    private val presetParamRanges: Map<String, ClosedFloatingPointRange<Double>> = mapOf(
+        "gainDb" to -48.0..48.0, "highpassHz" to 0.0..2000.0, "lowpassHz" to 0.0..22050.0,
+        "dehumHz" to 0.0..120.0, "stereoWidth" to 0.0..2.0,
+        "thresholdDb" to -90.0..0.0, "ratio" to 1.0..20.0, "kneeDb" to 0.0..24.0,
+        "attackMs" to 0.1..300.0, "releaseMs" to 5.0..2000.0, "makeupDb" to -12.0..24.0,
+        "hpfHz" to 0.0..1000.0, "ceilingDb" to -12.0..0.0, "lookaheadMs" to 0.0..20.0,
+        "inputGainDb" to -24.0..24.0, "dryDb" to -60.0..12.0, "wetDb" to -60.0..12.0,
+        "decaySec" to 0.05..10.0, "preDelayMs" to 0.0..200.0, "damping" to 0.0..100.0,
+        "size" to 0.0..1.0, "mix" to 0.0..100.0, "strength" to 0.0..100.0,
+        "reductionDb" to 0.0..60.0, "floorDb" to -90.0..0.0, "smooth" to 0.0..100.0,
+        "noiseSampleStartSec" to 0.0..10.0, "noiseSampleEndSec" to 0.0..10.0,
+        "decay" to 0.0..100.0, "dry" to 0.0..100.0,
+        "freqHz" to 20.0..20000.0, "rangeDb" to 0.0..30.0, "centerGain" to 0.0..4.0,
+        "sideGain" to 0.0..4.0, "q" to 0.1..30.0, "freq" to 20.0..20000.0, "slope" to 6.0..48.0,
+        "chord" to 0.0..12.0, "drive" to 0.0..100.0, "tone" to 0.0..100.0,
+        "timeMs" to 0.0..3000.0, "feedback" to 0.0..95.0, "rateHz" to 0.05..20.0,
+        "depthMs" to 0.0..30.0, "delayMs" to 0.0..100.0, "depth" to 0.0..100.0,
+        "targetDb" to -40.0..0.0, "baseHz" to 40.0..70.0, "harmonics" to 1.0..10.0,
+        "maxWidthMs" to 0.1..20.0, "holdMs" to 0.0..500.0, "hysteresisDb" to 0.0..12.0,
+        "outputGainDb" to -24.0..24.0,
+    )
+
+    private fun clampPresetValue(key: String, v: Any?): Any? {
+        if (v is Number) {
+            val r = presetParamRanges[key] ?: return v
+            val d = v.toDouble()
+            val c = d.coerceIn(r.start, r.endInclusive)
+            return if (d != c) c else v
+        }
+        return v
+    }
+
+    private fun sanitizePresetChain(raw: Map<String, Any?>, warnings: MutableList<String>): MutableMap<String, Any?> {
+        val defaults = defaultChain()
+        val out = LinkedHashMap<String, Any?>()
+        for ((k, defVal) in defaults) {
+            if (!raw.containsKey(k)) continue
+            val v = raw[k]
+            if (defVal is Map<*, *>) {
+                val src = v as? Map<*, *> ?: continue
+                if (src !is Map<*, *>) continue
+                val clean = LinkedHashMap<String, Any?>()
+                var clamped = false
+                for ((mk, _) in defVal) {
+                    val mKey = mk.toString()
+                    if (!src.containsKey(mKey) && !src.containsKey(mKey)) continue
+                    val mv = src[mKey]
+                    if (mKey == "bands" && mv is List<*>) {
+                        val bands = ArrayList<Map<String, Any?>>()
+                        for (b in mv.take(20)) {
+                            val bm = b as? Map<*, *> ?: continue
+                            val bb = LinkedHashMap<String, Any?>()
+                            for (fk in listOf("enabled", "type", "freq", "gainDb", "q", "slope", "channel")) {
+                                if (!bm.containsKey(fk)) continue
+                                val fv = bm[fk]
+                                bb[fk] = when (fk) {
+                                    "enabled" -> fv == true
+                                    "type" -> when (fv?.toString()) { "bell", "lowshelf", "highshelf", "highpass", "lowpass", "notch" -> fv.toString(); else -> "bell" }
+                                    "channel" -> when (fv?.toString()) { "left", "right", "mid", "side" -> fv.toString(); else -> "stereo" }
+                                    else -> clampPresetValue(fk, fv)
+                                }
+                            }
+                            bands.add(bb)
+                        }
+                        clean["bands"] = bands
+                    } else if (mv is Map<*, *>) {
+                        val sub = LinkedHashMap<String, Any?>()
+                        for ((sk, sv) in mv) {
+                            val sKey = sk.toString()
+                            if (sKey in listOf("enabled", "mode", "type", "detector", "listen", "truePeak", "channel")) sub[sKey] = when (sKey) {
+                                "enabled", "listen", "truePeak" -> sv == true
+                                else -> sv?.toString() ?: ""
+                            } else {
+                                val cv = clampPresetValue(sKey, sv)
+                                if (cv is Number && sv is Number && cv.toDouble() != sv.toDouble()) clamped = true
+                                sub[sKey] = cv
+                            }
+                        }
+                        clean[mKey] = sub
+                    } else {
+                        var cv: Any? = when (mKey) {
+                            "dcRemove", "invertPolarity" -> mv == true
+                            else -> clampPresetValue(mKey, mv)
+                        }
+                        if (cv is Number && mv is Number && cv.toDouble() != mv.toDouble()) { clamped = true; cv = cv }
+                        clean[mKey] = cv
+                    }
+                }
+                if (clamped) warnings.add("模块「$k」中有参数超出范围，已按合法范围调整")
+                out[k] = clean
+            } else {
+                out[k] = when (k) {
+                    "dcRemove", "invertPolarity" -> v == true
+                    else -> clampPresetValue(k, v)
+                }
+            }
+        }
+        for (k in raw.keys) if (k !in defaults && k != "version") warnings.add("已跳过未知模块/字段「$k」")
+        if (out["eq"] is Map<*, *> && ((out["eq"] as Map<*, *>)["enabled"] == true)) {
+            val eq = out["eq"] as Map<*, *>
+            if (!eq.containsKey("bands") || (eq["bands"] as? List<*>)?.isEmpty() != false) out["eq"] = defaults["eq"]
+        }
+        out["version"] = 2
+        return out
+    }
+
+    fun importPreset(ctx: Context, args: Map<String, Any?>): Map<String, Any?> {
+        val text = args["json"]?.toString() ?: throw IllegalStateException("缺少预设文件内容")
+        val root = try { JSONObject(text) } catch (_: Throwable) { throw IllegalStateException("预设文件不是有效的 JSON，无法导入") }
+        if (root.optString("format").isNotEmpty() && root.optString("format") != "shengjing-preset") throw IllegalStateException("这不是声镜效果链预设文件")
+        val schema = root.optInt("schemaVersion", 1)
+        if (schema > 1) throw IllegalStateException("预设文件版本过高（schemaVersion=$schema），请升级声镜后再导入")
+        val p = root.optJSONObject("preset") ?: throw IllegalStateException("预设文件缺少 preset 内容")
+        val rawChainObj = p.optJSONObject("chain") ?: throw IllegalStateException("预设文件缺少效果链快照")
+        val rawChain = jsonMapToKotlin(rawChainObj)
+        if (rawChain.isEmpty()) throw IllegalStateException("预设效果链为空")
+        val warnings = ArrayList<String>()
+        val chain = sanitizePresetChain(rawChain, warnings)
+        val baseName = p.optString("name").trim().ifEmpty { "导入的预设" }
+        val desc = p.optString("desc").trim().ifEmpty { "导入自定义预设" }
+        val custom = loadCustomPresets(ctx).map { normalizedStoredPreset(it) }.toMutableList()
+        var name = baseName
+        var n = 2
+        while (custom.any { it["name"]?.toString() == name }) { name = "$baseName (导入${if (n > 2) " $n" else ""})"; n++ }
+        val now = nowStr()
+        val item = linkedMapOf<String, Any?>(
+            "id" to "custom_${UUID.randomUUID().toString().take(8)}",
+            "name" to name,
+            "desc" to desc,
+            "builtin" to false,
+            "schemaVersion" to 1,
+            "category" to p.optString("category").trim().ifEmpty { "导入" },
+            "tags" to presetTags(if (p.has("tags")) jsonToKotlin(p.opt("tags")) else null),
+            "createdAt" to now,
+            "updatedAt" to now,
+            "chain" to chain,
+        )
+        custom.add(item)
+        saveCustomPresets(ctx, custom)
+        val result = LinkedHashMap<String, Any?>(getPresets(ctx))
+        result["imported"] = item
+        result["warnings"] = warnings
+        return result
     }
 
     // -----------------------------------------------------------------------
@@ -4083,6 +4326,10 @@ private class PitchEv {
         "studioExport" -> export(ctx, args)
         "studioGetPresets" -> getPresets(ctx)
         "studioSavePreset" -> savePreset(ctx, args)
+        "studioRenamePreset" -> renamePreset(ctx, args)
+        "studioUpdatePreset" -> updatePreset(ctx, args)
+        "studioDuplicatePreset" -> duplicatePreset(ctx, args)
+        "studioImportPreset" -> importPreset(ctx, args)
         "studioDeletePreset" -> deletePreset(ctx, args)
         "studioPreview" -> preview(ctx, args)
         "studioPreviewPause" -> pausePreview()

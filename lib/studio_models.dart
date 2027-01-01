@@ -30,6 +30,7 @@ class StudioBridge {
   Future<Map<String, dynamic>> exportProjectDir(String dir, {required String name}) =>
       call('studioExportProject', {'dir': dir, 'name': name});
   Future<Map<String, dynamic>> importProjectZip() => call('studioImportProject');
+  Future<Map<String, dynamic>> importProject(Map<String, dynamic> args) => call('studioImportProject', args);
   Future<Map<String, dynamic>> pitchNotes(String id, String trackId) =>
       call('studioPitchNotes', {'id': id, 'trackId': trackId});
   Future<Map<String, dynamic>> openProject(String folder) => call('studioOpenProject', {'folder': folder});
@@ -133,8 +134,25 @@ class StudioBridge {
       });
   Future<Map<String, dynamic>> export(Map<String, dynamic> args) => call('studioExport', args);
   Future<Map<String, dynamic>> getPresets() => call('studioGetPresets');
-  Future<Map<String, dynamic>> savePreset(String name, String desc, Map<String, dynamic> chain) =>
-      call('studioSavePreset', {'name': name, 'desc': desc, 'chain': chain});
+  Future<Map<String, dynamic>> savePreset(String name, String desc, Map<String, dynamic> chain, {String? category, List<String>? tags}) =>
+      call('studioSavePreset', {
+        'name': name,
+        'desc': desc,
+        'chain': chain,
+        if (category != null && category.isNotEmpty) 'category': category,
+        if (tags != null) 'tags': tags,
+      });
+  Future<Map<String, dynamic>> renamePreset(String id, String name) => call('studioRenamePreset', {'id': id, 'name': name});
+  Future<Map<String, dynamic>> updatePreset(String id, Map<String, dynamic> chain, {String? desc, String? category, List<String>? tags}) =>
+      call('studioUpdatePreset', {
+        'id': id,
+        'chain': chain,
+        if (desc != null) 'desc': desc,
+        if (category != null) 'category': category,
+        if (tags != null) 'tags': tags,
+      });
+  Future<Map<String, dynamic>> duplicatePreset(String id) => call('studioDuplicatePreset', {'id': id});
+  Future<Map<String, dynamic>> importPreset(String json) => call('studioImportPreset', {'json': json});
   Future<Map<String, dynamic>> deletePreset(String id) => call('studioDeletePreset', {'id': id});
   Future<Map<String, dynamic>> preview(Map<String, dynamic> args) => call('studioPreview', args);
   Future<Map<String, dynamic>> previewPause() => call('studioPreviewPause');

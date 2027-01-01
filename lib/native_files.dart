@@ -13,6 +13,7 @@ class NativeFiles {
     required String name,
     String mime = 'application/octet-stream',
     String dir = '声镜/导出',
+    String workspace = '',
   }) async {
     try {
       final r = await _ch.invokeMethod<Map>('saveFile', {
@@ -20,6 +21,7 @@ class NativeFiles {
         'name': name,
         'mime': mime,
         'dir': dir,
+        if (workspace.isNotEmpty) 'workspace': workspace,
       });
       if (r?['ok'] == true) return r?['path']?.toString();
       return null;

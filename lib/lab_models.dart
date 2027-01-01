@@ -370,6 +370,10 @@ class LabAnalysis {
   final Map<String, double> bands;
   final List<String> warnings;
   final LabVoiceProfile? profile;
+  /// 0.2.3：五类可定位问题事件（削波/疑似喷麦/齿音/低频嗡声/电平突增），字段：
+  /// type,label,startMs,endMs,severity,detail。
+  final List<Map<String, dynamic>> events;
+  final Map<String, dynamic> stereo;
   final Map<String, LabMetric> _index;
 
   LabAnalysis({
@@ -405,6 +409,8 @@ class LabAnalysis {
     required this.bands,
     required this.warnings,
     this.profile,
+    this.events = const <Map<String, dynamic>>[],
+    this.stereo = const <String, dynamic>{},
   }) : _index = {for (final m in metrics) m.key: m};
 
   LabMetric? metric(String key) => _index[key];
@@ -461,6 +467,13 @@ class LabAnalysis {
         warnings.add(w.toString());
       }
     }
+    final events = <Map<String, dynamic>>[];
+    if (m['events'] is List) {
+      for (final e in (m['events'] as List)) {
+        if (e is Map) events.add(Map<String, dynamic>.from(e));
+      }
+    }
+    final stereo = m['stereo'] is Map ? Map<String, dynamic>.from(m['stereo'] as Map) : const <String, dynamic>{};
     return LabAnalysis(
       source: source,
       fileName: m['name']?.toString() ?? source.name,
@@ -494,6 +507,8 @@ class LabAnalysis {
       bands: bands,
       warnings: warnings,
       profile: m['profile'] is Map ? LabVoiceProfile.fromMap(Map<String, dynamic>.from(m['profile'] as Map)) : null,
+      events: events,
+      stereo: stereo,
     );
   }
 

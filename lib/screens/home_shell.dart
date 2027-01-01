@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,9 +8,14 @@ import 'package:material_ui/material_ui.dart';
 import '../hum_job.dart';
 import '../about_info.dart';
 import '../bridge.dart';
+import '../composer_projects.dart';
 import '../controller.dart';
+import '../export_center.dart';
 import '../lab_controller.dart';
+import '../lab_models.dart';
+import '../midi_file.dart';
 import '../models.dart';
+import '../studio_models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/jelly.dart';
@@ -30,6 +37,7 @@ import 'hum_composer_screen.dart';
 import 'comping_screen.dart';
 import 'metronome_screen.dart';
 import 'stem_screen.dart';
+import 'download_screen.dart';
 
 class HomeShell extends StatefulWidget {
   final RecorderController controller;
@@ -39,10 +47,11 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMixin {
+class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   int _dest = AppDest.home;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   late final LabController _lab;
+  bool _inboxOpen = false;
   StreamSubscription<SessionSummary>? _savedSub;
   bool _savedSheetOpen = false;
   /// 页面切换的「卡片展开 / 收回」过渡：
@@ -121,6 +130,8 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       w = HumComposerScreen(active: _dest == AppDest.humComposer, onNavigate: _navigate);
     } else if (i == AppDest.stem) {
       w = StemScreen(active: _dest == AppDest.stem, onGoMultiTrack: () => _navigate(AppDest.multiProcess));
+    } else if (i == AppDest.downloads) {
+      w = DownloadScreen(lab: _lab, recorder: widget.controller);
     } else {
       w = const SizedBox.shrink();
     }
@@ -292,11 +303,13 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     '节拍器',
     '哼作(Beta)',
     '音源分离',
+    '下载',
   ];
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _visited.add(AppDest.home);
     AppThemeController.instance.addListener(_onThemeChanged);
     _lab = LabController(RecorderBridge());
@@ -304,6 +317,199 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     _transCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 320), value: 1.0);
     _transCtrl.addStatusListener(_onTransStatus);    _humDoneTick = HumJobController.instance.finishedTick;
     HumJobController.instance.addListener(_onHumJobChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkInbox());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkInbox();
+  }
+
+  Future<void> _checkInbox() async {
+    if (!mounted || _inboxOpen) return;
+    List<InboxItem> items;
+    try {
+      items = await ExportCenter.inboxList();
+    } catch (_) {
+      return;
+    }
+    if (!mounted || items.isEmpty || _inboxOpen) return;
+    _inboxOpen = true;
+    try {
+      await _showInboxSheet(items);
+    } finally {
+      _inboxOpen = false;
+    }
+  }
+
+  Future<void> _showInboxSheet(List<InboxItem> items) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: AppColors.ink.withValues(alpha: 0.36),
+      builder: (ctx) => Container(
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        padding: EdgeInsets.fromLTRB(16, 10, 16, 18 + MediaQuery.paddingOf(ctx).bottom),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(child: Container(width: 38, height: 4, decoration: BoxDecoration(color: AppColors.lineStrong, borderRadius: BorderRadius.circular(4)))),
+              const SizedBox(height: 12),
+              Text('从其他应用收到 ${items.length} 个文件', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.ink)),
+              const SizedBox(height: 4),
+              Text('文件已复制到声镜本地暂存区，选择要进入的工作台；关闭则保留到下次。', style: TextStyle(fontSize: 11.5, color: AppColors.muted, height: 1.45)),
+              const SizedBox(height: 10),
+              for (final it in items) _inboxCard(ctx, it),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () async {
+                    final ids = items.map((e) => e.id).toList();
+                    await ExportCenter.inboxAck(ids);
+                    if (ctx.mounted) Navigator.of(ctx).pop();
+                  },
+                  child: const Text('全部忽略并清理'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _inboxCard(BuildContext ctx, InboxItem it) {
+    final actions = <(String, String, IconData)>[];
+    if (it.isAudio) {
+      actions.addAll([
+        ('single', '单轨编辑', Icons.tune_rounded),
+        ('analyze', '音频分析', Icons.troubleshoot_rounded),
+        ('convert', '格式转换', Icons.swap_horiz_rounded),
+      ]);
+    } else if (it.isVideo) {
+      actions.add(('video', '转为音频', Icons.swap_horiz_rounded));
+    } else if (it.isZip) {
+      actions.add(('zip', '导入工程', Icons.folder_zip_outlined));
+    } else if (it.isPdf) {
+      actions.add(('external', '用其他应用打开', Icons.open_in_new_rounded));
+    } else if (it.isMidi) {
+      actions.add(('midi', '用编曲打开', Icons.piano_rounded));
+    } else if (it.isPreset) {
+      actions.add(('preset', '导入预设', Icons.tune_rounded));
+    }
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 5),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: AppColors.sky50, borderRadius: BorderRadius.circular(18), border: Border.all(color: AppColors.line)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Icon(Icons.insert_drive_file_outlined, size: 18, color: AppColors.blue700),
+            const SizedBox(width: 7),
+            Expanded(child: Text(it.displayName, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.ink))),
+            Text(fmtBytes(it.size), style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+          ]),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final a in actions)
+                SoftButton(label: a.$2, icon: a.$3, dense: true, onTap: () async {
+                  Navigator.of(ctx).pop();
+                  await _handleInboxAction(it, a.$1);
+                }),
+              SoftButton(label: '暂不处理', dense: true, bg: AppColors.white, fg: AppColors.muted, onTap: () => Navigator.of(ctx).pop()),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _handleInboxAction(InboxItem it, String action) async {
+    final input = it.audioInput;
+    try {
+      if (action == 'single') {
+        final res = await StudioBridge().createSingle(<Map<String, dynamic>>[input]);
+        if (res['ok'] == true) {
+          await ExportCenter.inboxAck([it.id]);
+          if (!mounted) return;
+          await Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => StudioEditorScreen(bridge: StudioBridge(), initialProject: res, fromEntry: true),
+          ));
+        } else {
+          _inboxToast(res['error']?.toString() ?? '无法打开这个音频');
+        }
+      } else if (action == 'analyze') {
+        _lab.clearAnalysis();
+        _lab.addAnalysisFiles(<LabFile>[LabFile(name: it.displayName, path: it.localPath, container: it.ext, kind: 'audio', size: it.size)]);
+        await ExportCenter.inboxAck([it.id]);
+        _navigate(AppDest.analysis);
+      } else if (action == 'convert' || action == 'video') {
+        _lab.setConvertMode(action == 'video' ? 'video' : 'audio');
+        _lab.addConvertFiles(<LabFile>[LabFile(name: it.displayName, path: it.localPath, container: it.ext, kind: action == 'video' ? 'video' : 'audio', size: it.size)]);
+        await ExportCenter.inboxAck([it.id]);
+        _navigate(AppDest.convert);
+      } else if (action == 'zip') {
+        final res = await StudioBridge().importProject(<String, dynamic>{'path': it.localPath});
+        if (res['ok'] == true) {
+          await ExportCenter.inboxAck([it.id]);
+          _inboxToast('已导入「${res['name'] ?? '工程'}」到工程库，可在对应工作台打开');
+        } else {
+          _inboxToast(res['error']?.toString() ?? '工程导入失败');
+        }
+      } else if (action == 'midi') {
+        final bytes = await File(it.localPath).readAsBytes();
+        final parsed = midiBytesToComposer(bytes, name: it.displayName);
+        if (parsed == null) {
+          _inboxToast('无法解析这个 MIDI 文件');
+        } else {
+          final dir = await createComposerProject(parsed['name']?.toString() ?? '导入 MIDI');
+          await File('$dir/project.json').writeAsString(const JsonEncoder.withIndent('  ').convert(parsed), flush: true);
+          await ExportCenter.inboxAck([it.id]);
+          if (!mounted) return;
+          await Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => ComposerOpenPage(dirPath: dir, fallbackName: parsed['name']?.toString() ?? '导入 MIDI'),
+          ));
+        }
+      } else if (action == 'preset') {
+        final content = await File(it.localPath).readAsString();
+        final res = await StudioBridge().importPreset(content);
+        if (res['ok'] == true) {
+          await ExportCenter.inboxAck([it.id]);
+          _inboxToast('已导入预设「${res['name'] ?? it.displayName}」，可在「音频处理 → 效果机架 → 预设库」中使用');
+        } else {
+          _inboxToast(res['error']?.toString() ?? '预设导入失败');
+        }
+      } else if (action == 'external') {
+        final res = await ExportCenter.inboxOpenExternal(it.id);
+        if (res['ok'] == true) {
+          await ExportCenter.inboxAck([it.id]);
+        } else {
+          _inboxToast(res['error']?.toString() ?? '没有可打开这个文件的应用');
+        }
+      } else {
+        _inboxToast('这个文件类型暂不支持应用内打开');
+      }
+    } catch (e) {
+      _inboxToast(e.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  void _inboxToast(String msg) {
+    if (!mounted) return;
+    final m = ScaffoldMessenger.maybeOf(context);
+    m?.hideCurrentSnackBar();
+    m?.showSnackBar(SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating, backgroundColor: AppColors.ink, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))));
   }
 
   void _onHumJobChanged() {
@@ -330,6 +536,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _homeRefresh.dispose();
     HumJobController.instance.removeListener(_onHumJobChanged);
     _transCtrl.dispose();
@@ -599,6 +806,31 @@ class _LandscapeRail extends StatelessWidget {
                   ),
                 ),
               ),
+            // 下载入口固定在设置上方（0.2.3）
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: 2),
+              child: Tooltip(
+                message: '下载',
+                child: Material(
+                  color: dest == AppDest.downloads ? AppColors.sky100 : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    key: const ValueKey('rail_下载'),
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => onSelect(AppDest.downloads),
+                    child: SizedBox(
+                      width: 50,
+                      height: 42,
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Icon(Icons.folder_open_rounded, size: 19, color: dest == AppDest.downloads ? AppColors.blue700 : AppColors.muted),
+                        SizedBox(height: 1),
+                        Text('下载', style: TextStyle(fontSize: 8.4, fontWeight: FontWeight.w600, color: dest == AppDest.downloads ? AppColors.blue800 : AppColors.muted, height: 1.1)),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
             Padding(
               padding: EdgeInsets.symmetric(vertical: 2),
               child: Tooltip(
@@ -813,6 +1045,7 @@ class _AppDrawer extends StatelessWidget {
     _DrawerEntry(AppDest.metronome, '节拍器', Icons.timer_outlined),
     _DrawerEntry(AppDest.humComposer, '哼作(Beta)', Icons.record_voice_over_rounded),
     _DrawerEntry(AppDest.stem, '音源分离', Icons.call_split_rounded),
+    _DrawerEntry(AppDest.downloads, '下载', Icons.folder_open_rounded),
   ];
 
   @override
@@ -915,8 +1148,9 @@ class _AppDrawer extends StatelessWidget {
                           const _DrawerDivider(label: '录音资料'),
                           ..._entries.skip(6).take(1).map((e) => _tile(context, e, recording)),
                           const _DrawerDivider(label: '音乐工具 · 调音 / 编曲 / 扒谱 / 哼作 / 节拍'),
-                          ..._entries.skip(7).map((e) => _tile(context, e, recording)),
-                          const _DrawerDivider(label: '偏好与信息'),
+                          ..._entries.skip(7).take(8).map((e) => _tile(context, e, recording)),
+                          const _DrawerDivider(label: '导出与偏好'),
+                          _tile(context, _entries.last, recording),
                           _settingsTile(context),
                           _aboutTile(context),
                         ],

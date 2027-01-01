@@ -41,7 +41,7 @@ object AudioAnalyzer {
 }
 
 internal class AnalysisRun(
-    ctx: Context,
+    private val ctx: Context,
     private val input: LabInput,
     private val tmpDir: File,
 ) {
@@ -179,6 +179,15 @@ internal class AnalysisRun(
     private val warnings = ArrayList<String>()
     private var finishDone = false
 
+    // 0.2.3：问题定位与立体声扩展统计
+    private val humFrameDb = AudioLab.FloatList(2048)
+    private val lfFrameRatio = AudioLab.FloatList(2048)
+    private val hfFrameRatio = AudioLab.FloatList(2048)
+    private var clipEventStartMs = -1L
+    private var clipEventLastMs = -1L
+    private val clipEvents = ArrayList<Map<String, Any?>>()
+    private var stereoInfo: Map<String, Any?>? = null
+
     init {
         val fLow = 40.0
         val fHigh = min(16000.0, rate / 2.0 * 0.98)
@@ -212,7 +221,62 @@ internal class AnalysisRun(
         } finally {
             try { opened.close() } catch (_: Throwable) { }
         }
+        if (srcChannels > 1) {
+            try { stereoInfo = analyzeStereoPass() } catch (_: Throwable) { stereoInfo = null }
+        }
         return finish()
+    }
+
+    /** 0.2.3：原文件立体声/相位统计；单声道文件返回 null（UI 标注不适用）。 */
+    private fun analyzeStereoPass(): Map<String, Any?>? {
+        val op = AudioLab.openSource(ctx, input, tmpDir)
+        try {
+            val adapter = PcmAdapter(op, rate, 2)
+            var sumLL = 0.0
+            var sumRR = 0.0
+            var sumLR = 0.0
+            var sumMid = 0.0
+            var sumSide = 0.0
+            var frames = 0L
+            try {
+                while (true) {
+                    val b = adapter.read(4096) ?: break
+                    if (b.isEmpty()) break
+                    var i = 0
+                    while (i + 1 < b.size) {
+                        val l = b[i].toDouble()
+                        val r = b[i + 1].toDouble()
+                        sumLL += l * l
+                        sumRR += r * r
+                        sumLR += l * r
+                        val m = (l + r) * 0.5
+                        val s = (l - r) * 0.5
+                        sumMid += m * m
+                        sumSide += s * s
+                        frames++
+                        i += 2
+                    }
+                }
+            } finally {
+                try { adapter.close() } catch (_: Throwable) { }
+            }
+            if (frames < 100) return null
+            val corr = if (sumLL > 1e-12 && sumRR > 1e-12) (sumLR / sqrt(sumLL * sumRR)).coerceIn(-1.0, 1.0) else null
+            val widthDb = if (sumMid > 1e-12) 10.0 * log10((sumSide + 1e-20) / (sumMid + 1e-20)) else null
+            val lDb = if (sumLL > 1e-12) 10.0 * log10(sumLL / frames + 1e-20) else -120.0
+            val rDb = if (sumRR > 1e-12) 10.0 * log10(sumRR / frames + 1e-20) else -120.0
+            return mapOf(
+                "correlation" to corr,
+                "widthDb" to widthDb,
+                "balanceDb" to (lDb - rDb),
+                "leftDb" to lDb,
+                "rightDb" to rDb,
+                "phaseWarning" to (corr != null && corr < -0.1),
+                "nearMono" to (corr != null && corr > 0.985 && (widthDb ?: -99.0) < -25.0),
+            )
+        } finally {
+            try { op.close() } catch (_: Throwable) { }
+        }
     }
 
     private fun feed(block: FloatArray) {
@@ -279,6 +343,20 @@ internal class AnalysisRun(
             if (av >= 0.999) clipped = true
         }
         if (clipped) clippedFrames++
+        val frameMs = frameNo * 10L
+        if (clipped) {
+            if (clipEventStartMs < 0) clipEventStartMs = frameMs
+            clipEventLastMs = frameMs
+        } else if (clipEventStartMs >= 0 && frameMs - clipEventLastMs > 150) {
+            if (clipEvents.size < 12) {
+                clipEvents.add(linkedMapOf(
+                    "type" to "clip", "label" to "硬削波", "startMs" to clipEventStartMs,
+                    "endMs" to clipEventLastMs, "severity" to "high",
+                    "detail" to "采样值触及满刻度，可能产生刺耳失真",
+                ))
+            }
+            clipEventStartMs = -1L
+        }
         val mean = sum / win
         val rms = sqrt(sumSq / win + 1e-20)
         val rmsDb = if (rms < 1e-6) -120.0 else 20.0 * log10(rms)
@@ -289,6 +367,7 @@ internal class AnalysisRun(
         h1h2Series.add(Float.NaN); h1a1Series.add(Float.NaN); h1a3Series.add(Float.NaN)
 
         if (rmsDb <= -60.0) {
+            humFrameDb.add(-120f); lfFrameRatio.add(0f); hfFrameRatio.add(0f)
             addSpectrogramColumn()
             return
         }
@@ -307,6 +386,34 @@ internal class AnalysisRun(
             val p = re * re + im * im
             powSpec[k] = p
             magSpec[k] = sqrt(p)
+        }
+
+        // 0.2.3：逐帧低频/高频占比与嗡声比，用于问题定位
+        run {
+            var total = 0.0
+            var lf = 0.0
+            var hf = 0.0
+            var hLo = 0.0
+            var hMid = 0.0
+            for (k in 1..nyqBin) {
+                val f = k * binHz
+                val e = powSpec[k]
+                total += e
+                if (f < 150.0) lf += e
+                if (f >= 4000.0 && f <= 9000.0) hf += e
+                if (f >= 40.0 && f <= 65.0) hLo += e
+                if (f >= 200.0 && f <= 2000.0) hMid += e
+            }
+            if (total > 1e-20) {
+                lfFrameRatio.add((lf / total).toFloat())
+                hfFrameRatio.add((hf / total).toFloat())
+            } else {
+                lfFrameRatio.add(0f); hfFrameRatio.add(0f)
+            }
+            humFrameDb.add(
+                if (hMid > 1e-20) (10.0 * log10((hLo / 25.0 + 1e-20) / (hMid / 1800.0 + 1e-20))).toFloat()
+                else -120f
+            )
         }
 
         // --- 频谱形状 ---
@@ -861,6 +968,142 @@ internal class AnalysisRun(
         val pausePct = pauseFrames.toDouble() / totalFrames * 100.0
         val avgPauseSec = if (pauseCount > 0) pauseFrames.toDouble() / pauseCount / 100.0 else null
 
+        // 0.2.3：语流统计（最长停顿、最长连续发声、停顿次数、发声段数）
+        var longestPauseSec = 0.0
+        var longestSpeechSec = 0.0
+        var speechSegments = 0
+        run {
+            var curSilent = 0
+            var curSpeech = 0
+            var inSpeech = false
+            for (v in rmsArr) {
+                if (v > -45f) {
+                    if (!inSpeech) { speechSegments++; inSpeech = true; curSpeech = 0 }
+                    curSpeech++
+                    if (curSpeech > longestSpeechSec * 100) longestSpeechSec = curSpeech / 100.0
+                    if (curSilent >= 20 && curSilent > longestPauseSec * 100) longestPauseSec = curSilent / 100.0
+                    curSilent = 0
+                } else {
+                    inSpeech = false
+                    curSilent++
+                    if (curSilent > longestPauseSec * 100) longestPauseSec = curSilent / 100.0
+                    curSpeech = 0
+                }
+            }
+        }
+        val pauseCountVal = pauseCount
+        val speechSegPerMin = if (durationSec > 1.0) speechSegments / (durationSec / 60.0) else null
+        val avgSpeechSegSec = if (speechSegments > 0) (activity45.toDouble() / 100.0) / speechSegments else null
+
+        // 0.2.3：短时响度范围 LRA（3s 窗、1s 步进，近似 BS.1770 门限思路）
+        val lraLu = run {
+            val winFrames = 300
+            val stepFrames = 100
+            if (rmsArr.size < winFrames + stepFrames) return@run null
+            val vals = ArrayList<Double>()
+            var st = 0
+            while (st + winFrames <= rmsArr.size) {
+                var energy = 0.0
+                for (j in st until st + winFrames) {
+                    val db = rmsArr[j].toDouble()
+                    energy += 10.0.pow(db / 10.0)
+                }
+                val l = 10.0 * log10(energy / winFrames + 1e-20)
+                if (l > -70.0) vals.add(l)
+                st += stepFrames
+            }
+            if (vals.size < 2) return@run null
+            vals.sort()
+            val meanPowerFirst = vals.sumOf { 10.0.pow(it / 10.0) } / vals.size
+            val relGate = 10.0 * log10(meanPowerFirst + 1e-20) - 20.0
+            val gated = vals.filter { it >= relGate }
+            if (gated.size < 2) return@run null
+            val p10 = gated[(gated.size * 0.10).toInt().coerceIn(0, gated.size - 1)]
+            val p95 = gated[(gated.size * 0.95).toInt().coerceIn(0, gated.size - 1)]
+            (p95 - p10).coerceAtLeast(0.0)
+        }
+
+        // 0.2.3：带时间点的问题事件（削波 / 喷麦 / 齿音 / 嗡声 / 突发噪声）
+        val allEvents = ArrayList<Map<String, Any?>>()
+        allEvents.addAll(clipEvents)
+        if (clipEventStartMs >= 0 && clipEvents.size < 12) {
+            allEvents.add(linkedMapOf(
+                "type" to "clip", "label" to "硬削波", "startMs" to clipEventStartMs,
+                "endMs" to clipEventLastMs, "severity" to "high",
+                "detail" to "采样值触及满刻度，可能产生刺耳失真",
+            ))
+        }
+        val lfArr = lfFrameRatio.toArray()
+        val hfArr = hfFrameRatio.toArray()
+        val humArr = humFrameDb.toArray()
+        fun collectRuns(pred: (Int) -> Boolean, minFrames: Int, maxGap: Int, cap: Int): List<IntArray> {
+            val res = ArrayList<IntArray>()
+            var start = -1
+            var last = -1
+            val n = rmsArr.size
+            for (i in 0 until n) {
+                if (pred(i)) {
+                    if (start < 0) start = i
+                    last = i
+                } else if (start >= 0 && i - last > maxGap) {
+                    if (last - start + 1 >= minFrames) res.add(intArrayOf(start, last))
+                    start = -1
+                }
+            }
+            if (start >= 0 && last - start + 1 >= minFrames) res.add(intArrayOf(start, last))
+            return res.take(cap)
+        }
+        val plosiveRuns = collectRuns({ i -> rmsArr[i] > -26f && lfArr.getOrElse(i) { 0f } > 0.40f }, 1, 4, 6)
+        for (r in plosiveRuns) allEvents.add(linkedMapOf(
+            "type" to "plosive", "label" to "疑似喷麦/低频冲击",
+            "startMs" to r[0] * 10L, "endMs" to r[1] * 10L, "severity" to "medium",
+            "detail" to "短时 150 Hz 以下能量占比偏高，可能由近距离爆破音或气流冲击造成",
+        ))
+        val sibRuns = collectRuns({ i -> rmsArr[i] > -42f && hfArr.getOrElse(i) { 0f } > 0.38f }, 2, 4, 6)
+        for (r in sibRuns) allEvents.add(linkedMapOf(
+            "type" to "sibilance", "label" to "疑似齿音偏重",
+            "startMs" to r[0] * 10L, "endMs" to r[1] * 10L, "severity" to "low",
+            "detail" to "4–9 kHz 能量占比连续偏高，可考虑在后期轻度去齿音或降低高频增益",
+        ))
+        val humRuns = collectRuns({ i -> humArr.getOrElse(i) { -120f } > -12f }, 40, 12, 4)
+        for (r in humRuns) allEvents.add(linkedMapOf(
+            "type" to "hum", "label" to "低频嗡声段",
+            "startMs" to r[0] * 10L, "endMs" to r[1] * 10L, "severity" to "medium",
+            "detail" to "40–65 Hz 相对 200–2000 Hz 能量偏高，留意电源/空调/设备嗡声",
+        ))
+        val burstRuns = run {
+            val res = ArrayList<IntArray>()
+            var i = 5
+            while (i < rmsArr.size) {
+                val cur = rmsArr[i]
+                if (cur > -28f) {
+                    val prev = FloatArray(5) { rmsArr[i - 5 + it] }
+                    prev.sort()
+                    if (cur - prev[2] > 16f) {
+                        var e = i
+                        while (e + 1 < rmsArr.size && e - i < 8 && rmsArr[e + 1] > prev[2] + 8f) e++
+                        res.add(intArrayOf(i, e))
+                        i = e + 1
+                        continue
+                    }
+                }
+                i++
+            }
+            res.take(6)
+        }
+        for (r in burstRuns) allEvents.add(linkedMapOf(
+            "type" to "burst", "label" to "电平突增/突发噪声",
+            "startMs" to r[0] * 10L, "endMs" to r[1] * 10L, "severity" to "medium",
+            "detail" to "电平在 50 ms 内突然抬升超过约 16 dB，可能是碰麦、桌面敲击或环境突发声",
+        ))
+        allEvents.sortBy { (it["startMs"] as? Long) ?: 0L }
+        val eventSummary = if (allEvents.isEmpty()) "未发现明显削波/喷麦/齿音/嗡声/突发噪声" else
+            allEvents.take(8).joinToString("；") { e ->
+                val s = ((e["startMs"] as? Long) ?: 0L) / 1000.0
+                val en = ((e["endMs"] as? Long) ?: 0L) / 1000.0
+                "${e["label"]} ${String.format(Locale.US, "%.2f", s)}–${String.format(Locale.US, "%.2f", en)} s"
+            } + if (allEvents.size > 8) " 等共 ${allEvents.size} 处" else ""
+
         // F0
         val f0Arr = f0Voiced.toArray()
         val f0Sorted = f0Arr.copyOf().also { it.sort() }
@@ -1038,6 +1281,7 @@ internal class AnalysisRun(
         b.add("dcOffsetPct", G1, "直流偏移", "%FS", dcPct, 4, "<0.1% FS 正常", "整段信号平均值偏离零点程度；过大影响动态余量并可能带来低频砰声")
         b.add("silencePct", G1, "数字静音占比", "%", silencePct, 1, "视素材而定", "低于 -60 dBFS 的帧占比，用于判断是否漏录/空白或过度降噪")
         b.add("plrDb", G1, "峰值响度比（PLR）", "dB", plr, 1, "6–14 dB 动态较自然", "真峰值 − 综合响度，衡量峰值相对平均响度的余量")
+        b.add("lraLu", G1, "响度范围（LRA 近似）", "LU", lraLu, 1, "语音 4–12 LU 较自然；越大起伏越大", "按 3 秒短时响度窗、1 秒步进并做绝对/相对门限的近似 LRA，用于评估整体动态跨度；短音频不足 4 秒时显示 —")
         b.add("humDb", G1, "低频嗡声比（40–65 Hz vs 200–2000 Hz）", "dB", humDb, 1, "越低越干净；明显高于 -25 dB 需留意电源/空调嗡声", "比较电源/设备低频嗡声频段与中频的能量密度；低频分辨率受窗长限制")
 
         val G2 = "音高与韵律"
@@ -1054,6 +1298,12 @@ internal class AnalysisRun(
         b.add("activityPct", G2, "活动段占比（> -45 dBFS）", "%", activityPct, 1, "视内容而定", "高于 -45 dBFS 的帧占比，近似说话/发声时间比例")
         b.add("avgPauseSec", G2, "平均停顿时长（≥0.2 秒）", "s", avgPauseSec, 2, "0.2–0.8 秒较自然", "连续低能量 ≥0.2 秒的停顿时长均值，含换气/句间停顿")
         b.add("pausePct", G2, "停顿占比", "%", pausePct, 1, "—", "停顿帧占整段比例，过高说明空白多，过低说明语流过密")
+        b.add("pauseCount", G2, "停顿次数（≥0.2 秒）", "次", pauseCountVal.toDouble(), 0, "—", "连续低能量 ≥0.2 秒的停顿次数，用于估算语流节奏")
+        b.add("longestPauseSec", G2, "最长停顿", "s", longestPauseSec, 2, "—", "整段中最长的一段低能量停顿，过长可能包含空白段或冷场")
+        b.add("longestSpeechSec", G2, "最长连续发声", "s", longestSpeechSec, 2, "—", "连续高于 -45 dBFS 的最长时长，反映一口气能连续说/读多久")
+        b.add("speechSegments", G2, "发声段数", "段", speechSegments.toDouble(), 0, "按句分段较自然", "被停顿切开的连续发声段数量")
+        b.add("speechSegPerMin", G2, "每分钟发声段数", "段/分", speechSegPerMin, 1, "—", "语流密度指标：每分钟出现多少段连续发声；过高偏急促，过低偏稀疏")
+        b.add("avgSpeechSegSec", G2, "平均发声段时长", "s", avgSpeechSegSec, 2, "—", "活动段总时长 / 发声段数，近似平均每句长度")
 
         val G3 = "声门闭合、气声与稳定性"
         b.add("hnrDb", G3, "谐噪比（HNR）", "dB", hnrDb.takeIf { !it.isNaN() }, 1, "≥20 干净；10–20 轻度噪；<10 明显虚/哑", "自相关周期性与非周期性成分比，越高声门闭合与发声越干净；受环境噪声影响")
@@ -1111,6 +1361,36 @@ internal class AnalysisRun(
         b.add("closureScore", G6, "闭合度评分", "分", closureScore.takeIf { !it.isNaN() }, 0, "0–100（启发式）", "由 HNR、CPP 与气声帧占比估计的声门闭合/靠拢程度评分")
         b.add("brightnessScore", G6, "亮度评分", "分", brightnessScore, 0, "0–100（启发式）", "以频谱重心 2 kHz、2–4 kHz 占比与谱斜率 -8 dB/oct 为居中参考的启发式亮度评分，不是“越好越高”的审美评分")
         b.add("resonanceScore", G6, "共鸣评分", "分", resonanceScore, 0, "0–100（启发式）", "综合歌手共振峰占比、是否稳定检出 F3、频谱平坦度的启发式评分")
+
+        val G7 = "立体声与相位"
+        val st = stereoInfo
+        if (st == null) {
+            b.addText("stereoCorrelation", G7, "左右声道相关性", "不适用（单声道源）", "仅立体声源统计", "源文件为单声道（或分析解码为单声道），不计算声道相关性与相位")
+        } else {
+            val corr = st["correlation"] as? Double
+            val width = st["widthDb"] as? Double
+            val bal = st["balanceDb"] as? Double
+            val phaseWarn = st["phaseWarning"] == true
+            val nearMono = st["nearMono"] == true
+            b.add("stereoCorrelation", G7, "左右声道相关性", "", corr, 3,
+                "接近 +1 偏单声道；0 附近自然立体声；< -0.1 疑似反相",
+                if (phaseWarn) "相关度为负，左右声道存在反相风险，单声道回放可能抵消变薄；请检查线材/声像设置"
+                else if (nearMono) "相关度很高且侧信号弱，几乎等同双单声道录音，立体声宽度很窄"
+                else "两声道波形相似度；正值越高越集中在中置，接近 0 则宽度更开")
+            b.add("stereoWidthDb", G7, "立体声宽度（Side/Mid）", "dB", width, 1, "越负越窄；约 -12 ~ -3 dB 较有空间感", "侧信号（L−R）/2 与中信号（L+R）/2 的能量比，粗略衡量立体声展开程度")
+            b.add("stereoBalanceDb", G7, "左右平衡（L − R）", "dB", bal, 2, "接近 0 dB 平衡；±3 dB 以内常见", "左声道与右声道 RMS 能量差，正值偏左、负值偏右")
+            val phaseFlagText = if (phaseWarn) "疑似反相/抵消风险" else if (nearMono) "接近双单声道" else "未发现明显异常"
+            b.addText("stereoPhaseFlag", G7, "相位风险", phaseFlagText, "—", "基于全段左右声道相关系数的启发式判断，不替代专业相位表")
+        }
+
+        val G8 = "问题定位（带时间点）"
+        b.add("issueEventCount", G8, "定位事件数", "处", allEvents.size.toDouble(), 0, "越少越干净（齿音/喷麦少量出现属正常）", "综合削波、疑似喷麦、齿音偏重、低频嗡声段与电平突增的启发式定位结果，时间点为近似位置")
+        b.addText("issueEvents", G8, "事件摘要", eventSummary, "建议结合听感复核", "事件按时间顺序列出起止位置；阈值属于启发式近似，可能受素材内容影响出现误报/漏报")
+        b.add("clipEventCount", G8, "硬削波事件", "处", allEvents.count { it["type"] == "clip" }.toDouble(), 0, "应为 0", "按 >150 ms 间隔合并后的连续满刻度段数量")
+        b.add("plosiveEventCount", G8, "疑似喷麦/低频冲击", "处", allEvents.count { it["type"] == "plosive" }.toDouble(), 0, "—", "高电平帧中 150 Hz 以下能量占比 >40% 的片段")
+        b.add("sibilanceEventCount", G8, "疑似齿音偏重", "处", allEvents.count { it["type"] == "sibilance" }.toDouble(), 0, "—", "4–9 kHz 能量占比连续两帧以上 >38% 的片段")
+        b.add("humEventCount", G8, "低频嗡声段", "处", allEvents.count { it["type"] == "hum" }.toDouble(), 0, "—", "40–65 Hz 相对中频能量比高于 -12 dB 且持续 ≥0.4 秒的片段")
+        b.add("burstEventCount", G8, "电平突增", "处", allEvents.count { it["type"] == "burst" }.toDouble(), 0, "—", "50 ms 内电平抬升超过约 16 dB 的短事件")
 
         val metrics = b.items.map { it.toMap() }
 
@@ -1182,7 +1462,10 @@ internal class AnalysisRun(
                 "2_4k" to bandPct[4], "4_8k" to bandPct[5], "8_16k" to bandPct[6],
             ),
             "warnings" to warnings,
-            "analysisVersion" to "1.0",
+            "events" to allEvents,
+            "stereo" to st,
+            "lraLu" to lraLu,
+            "analysisVersion" to "1.1",
         )
     }
 

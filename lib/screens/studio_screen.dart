@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../error_text.dart';
@@ -7,6 +9,7 @@ import '../controller.dart';
 import '../guide_models.dart';
 import '../models.dart';
 import '../studio_models.dart';
+import '../sync_models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/device_tile.dart';
@@ -16,6 +19,8 @@ import '../widgets/prompter.dart';
 import '../widgets/sliding_waveform.dart';
 import '../widgets/spec_sheet.dart';
 import '../widgets/track_spec_sheet.dart';
+import 'multi_device_screen.dart';
+import 'processing_chain_screen.dart';
 
 class StudioScreen extends StatefulWidget {
   final RecorderController controller;
@@ -62,6 +67,7 @@ class _StudioScreenState extends State<StudioScreen> {
   void dispose() {
     widget.controller.removeListener(_onControllerChanged);
     _guide.stop();
+    widget.controller.stopEnvProbe();
     super.dispose();
   }
 
@@ -524,6 +530,10 @@ class _StudioScreenState extends State<StudioScreen> {
       _RawPromiseStrip(),
       SizedBox(height: 14),
       _FeatureToggles(controller: c),
+      SizedBox(height: 10),
+      _SyncEntryCard(controller: c),
+      SizedBox(height: 10),
+      ProcessingEntryCard(controller: c),
       SizedBox(height: 12),
       _guideCard(recording: false),
       SizedBox(height: 16),
@@ -679,8 +689,28 @@ class _StudioScreenState extends State<StudioScreen> {
                 Pill(text: '${active.tracks.length} 条分轨', bg: AppColors.white, border: AppColors.sky150),
                 Pill(text: '${formatKhz(active.sampleRate)} · ${bitDepthLabel(active.bitDepth)}', bg: AppColors.white, border: AppColors.sky150),
                 Pill(text: containerLabel(active.container), bg: AppColors.white, border: AppColors.sky150),
+                Pill(
+                  text: c.processing.monitorLabel(c.monitorEnabled),
+                  bg: AppColors.white,
+                  border: AppColors.sky150,
+                  icon: Icons.tune_rounded,
+                ),
+                if (c.processing.effective)
+                  Pill(
+                    text: c.processing.shouldSaveProcessed ? '保存原始 + 处理版' : '仅保存原始',
+                    bg: AppColors.white,
+                    border: AppColors.sky150,
+                  ),
               ],
             ),
+            if (c.processing.effective && c.monitorEnabled && active.tracks.any((t) => t.category == 'bluetooth'))
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  '提示：蓝牙耳麦开启处理链时，耳返监听可能仍听到原声；处理版会在录音结束后另存。',
+                  style: TextStyle(fontSize: 10.6, color: AppColors.muted, height: 1.35),
+                ),
+              ),
             if (c.phase == RecorderPhase.paused) ...[
               SizedBox(height: 10),
               _OverwriteControl(controller: c),
@@ -1646,6 +1676,10 @@ class _RecordDeck extends StatelessWidget {
       }
     }
     await c.startRecording();
+    if (c.phase == RecorderPhase.recording || c.phase == RecorderPhase.preparing) {
+      // 若当前正主持多机会话，开录时同步通知在线子设备一起开始。
+      unawaited(SyncBridge.command('start'));
+    }
   }
 
   Widget _buildActive(BuildContext context, RecorderController c) {
@@ -1736,10 +1770,87 @@ class _RecordDeck extends StatelessWidget {
               ? () async {
                   HapticFeedback.mediumImpact();
                   await c.stopRecording();
+                  unawaited(SyncBridge.command('stop'));
                 }
               : null,
         ),
       ],
+    );
+  }
+}
+
+class _SyncEntryCard extends StatefulWidget {
+  final RecorderController controller;
+  const _SyncEntryCard({required this.controller});
+
+  @override
+  State<_SyncEntryCard> createState() => _SyncEntryCardState();
+}
+
+class _SyncEntryCardState extends State<_SyncEntryCard> {
+  String _role = '';
+  int _online = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final r = await SyncBridge.poll();
+    if (!mounted) return;
+    if ((r['role']?.toString() ?? '') == 'master') {
+      final devs = ((r['devices'] as List?) ?? const <dynamic>[]);
+      final online = devs.where((e) => e is Map && (e['isMaster'] == true || e['online'] == true)).length;
+      setState(() {
+        _role = 'master';
+        _online = online;
+      });
+    } else if (_role.isNotEmpty) {
+      setState(() => _role = '');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Material(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () async {
+            await openMultiDevice(context, widget.controller);
+            _refresh();
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.line),
+            ),
+            child: Row(children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(color: AppColors.sky100, borderRadius: BorderRadius.circular(11)),
+                child: Icon(Icons.devices_rounded, size: 19, color: AppColors.blue700),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(_role == 'master' ? '多机协同录音 · 会话进行中（$_online 台在线）' : '多机协同录音', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.ink)),
+                  const SizedBox(height: 2),
+                  Text(_role == 'master' ? '点此查看会话码 / 播放校准音 / 申请回传与创建对齐多轨工程' : '多台手机通过 Wi-Fi 或热点统一开始、停止并按校准音对齐', style: TextStyle(fontSize: 11.4, color: AppColors.muted, height: 1.35)),
+                ]),
+              ),
+              Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.muted),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }

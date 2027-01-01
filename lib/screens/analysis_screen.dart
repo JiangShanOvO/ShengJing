@@ -152,6 +152,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           gaps.add(14);
           sections.add(() => _buildWarnings(analyses));
           gaps.add(0);
+          sections.add(() => _buildEventsSection(analyses));
+          gaps.add(12);
           sections.add(() => _buildLtasSection(analyses));
           gaps.add(12);
           sections.add(() => _buildBandsSection(analyses));
@@ -663,6 +665,106 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         tone: 'info',
         dense: true,
         icon: Icons.lightbulb_outline_rounded,
+      ),
+    );
+  }
+
+  String _eventTime(int ms) {
+    final total = ms / 1000.0;
+    final m = total ~/ 60;
+    final s = total - m * 60;
+    return m > 0 ? '$m:${s.toStringAsFixed(1).padLeft(4, '0')}' : '${s.toStringAsFixed(2)} s';
+  }
+
+  Color _eventColor(String type) {
+    switch (type) {
+      case 'clip':
+        return AppColors.danger;
+      case 'plosive':
+      case 'burst':
+        return AppColors.orangeDeep;
+      case 'hum':
+        return AppColors.orange;
+      default:
+        return AppColors.blue700;
+    }
+  }
+
+  /// 0.2.3：可定位问题事件（削波、疑似喷麦、齿音、低频嗡声、电平突增），
+  /// 显示近似起止时间与说明，便于回听复核；不做自动修音式断言。
+  Widget _buildEventsSection(List<LabAnalysis> analyses) {
+    final withEvents = analyses.where((a) => a.events.isNotEmpty).toList();
+    final totalCount = analyses.fold<int>(0, (sum, a) => sum + a.events.length);
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.location_searching_rounded, size: 17, color: AppColors.blue700),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text('问题定位（事件时间点）', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppColors.ink)),
+              ),
+              Pill(text: '共 $totalCount 处', bg: AppColors.sky100, border: AppColors.line, fontSize: 10.5, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '按短时电平与频段占比估算的近似位置；齿音、喷麦少量出现属于正常语音现象，请按时间点回听后再决定是否处理。',
+            style: TextStyle(fontSize: 11.2, color: AppColors.muted, height: 1.4),
+          ),
+          const SizedBox(height: 8),
+          if (withEvents.isEmpty)
+            Text('未发现明显的削波、喷麦、齿音、低频嗡声或突发噪声。', style: TextStyle(fontSize: 12.5, color: AppColors.muted))
+          else
+            ...withEvents.expand((a) {
+              final rows = <Widget>[];
+              if (analyses.length > 1) {
+                rows.add(Padding(
+                  padding: const EdgeInsets.only(bottom: 4, top: 2),
+                  child: Text(a.fileName, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.blue700)),
+                ));
+              }
+              for (final e in a.events.take(24)) {
+                final type = e['type']?.toString() ?? '';
+                final label = e['label']?.toString() ?? '事件';
+                final start = (e['startMs'] as num?)?.toInt() ?? 0;
+                final end = (e['endMs'] as num?)?.toInt() ?? start;
+                final detail = e['detail']?.toString() ?? '';
+                final color = _eventColor(type);
+                rows.add(Padding(
+                  padding: const EdgeInsets.only(bottom: 7),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        margin: const EdgeInsets.only(top: 3),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
+                        child: Text('${_eventTime(start)} – ${_eventTime(end)}', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: color)),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.ink)),
+                            if (detail.isNotEmpty) Text(detail, style: TextStyle(fontSize: 11.2, color: AppColors.muted, height: 1.35)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ));
+              }
+              if (a.events.length > 24) {
+                rows.add(Text('其余 ${a.events.length - 24} 处未展开显示。', style: TextStyle(fontSize: 11.2, color: AppColors.muted)));
+              }
+              return rows;
+            }),
+        ],
       ),
     );
   }
