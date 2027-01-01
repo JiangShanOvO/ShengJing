@@ -65,7 +65,7 @@
 ├── README.md                  # 中英双语说明（本文件）
 ├── LICENSE                    # Apache License 2.0 全文
 ├── NOTICE                     # 版权与第三方组件声明
-├── AI_ASSISTANCE.md           # AI 协助开发声明
+├── AI_ASSISTANCE.md           # AI 协助声明
 └── 使用说明.md                # 中文使用说明
 ```
 
@@ -107,7 +107,7 @@ Copyright (c) 2026 Guo Xinjie (GitHub: @JiangShanOvO)
 
 ### AI 协助声明
 
-本项目由 **Guo Xinjie** 发起、设计并主导开发。开发过程中使用 AI 编程助手（豆包）协助代码实现、重构、文档草拟、测试脚手架与构建排错；产品构想、需求、交互、架构与验收均由作者负责。AI 工具不享有本项目著作权。详见 [`AI_ASSISTANCE.md`](AI_ASSISTANCE.md)。
+本项目由 **Guo Xinjie** 发起、设计并主导开发。开发过程中使用 AI 协助完成代码实现、重构、文档草拟、测试脚手架与构建排错；产品构想、需求、交互、架构与验收均由作者负责。AI 工具不享有本项目著作权。详见 [`AI_ASSISTANCE.md`](AI_ASSISTANCE.md)。
 
 ### 版本历史 / Version History
 
@@ -200,9 +200,9 @@ Licensed under the **Apache License, Version 2.0**:
 Copyright (c) 2026 Guo Xinjie (GitHub: @JiangShanOvO)
 ```
 
-### AI-Assisted Development
+### AI Assistance
 
-ShengJing was initiated, designed, and directed by **Guo Xinjie**. AI coding assistants (Doubao / 豆包) were used during development for code generation, refactoring, documentation drafting, test scaffolding, and build troubleshooting. Product vision, requirements, interaction design, architecture, and acceptance testing were defined and reviewed by the author. AI tools hold no copyright in this project. See [`AI_ASSISTANCE.md`](AI_ASSISTANCE.md) for the full bilingual statement.
+ShengJing was initiated, designed, and directed by **Guo Xinjie**. AI assistance was used during development for code generation, refactoring, documentation drafting, test scaffolding, and build troubleshooting. Product vision, requirements, interaction design, architecture, and acceptance testing were defined and reviewed by the author. AI tools hold no copyright in this project. See [`AI_ASSISTANCE.md`](AI_ASSISTANCE.md) for the full bilingual statement.
 
 ### Author & Links
 

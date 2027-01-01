@@ -18,9 +18,9 @@ class AboutInfo {
   static const String licenseUrl = 'https://www.apache.org/licenses/LICENSE-2.0';
 
   static const String aiStatementShort =
-      '本项目由 Guo Xinjie 发起、设计并主导开发。开发过程中使用 AI 编程助手（豆包）协助代码实现、重构、文档草拟与构建排错；产品构想、需求、交互、架构与验收均由作者负责。AI 工具不享有本项目著作权。';
+      '本项目由 Guo Xinjie 发起、设计并主导开发。开发过程中使用 AI 协助完成代码实现、重构、文档草拟与构建排错；产品构想、需求、交互、架构与验收均由作者负责。AI 工具不享有本项目著作权。';
   static const String aiStatementShortEn =
-      'Initiated, designed, and directed by Guo Xinjie. AI coding assistants (Doubao) helped with implementation, refactoring, documentation, and build troubleshooting. Product decisions and acceptance remain the author\'s. AI tools hold no copyright.';
+      'Initiated, designed, and directed by Guo Xinjie. AI assistance was used for implementation, refactoring, documentation, and build troubleshooting. Product decisions and acceptance remain the author\'s. AI tools hold no copyright.';
 
   static const String privacyText =
       '音频分析、降噪、变调、混音、编曲合成、扒谱、哼作编配、音源分离与 PDF 导出均在本机离线完成。应用不接入云端 AI，不上传音频、文本或使用记录；仅在你主动点击「检查更新」时访问 GitHub 获取版本信息，安装包由你手动确认后才会下载、安装。';
@@ -30,14 +30,14 @@ class AboutInfo {
   static const List<String> repoHighlights = <String>[
     '完整 Flutter + Kotlin 源码与构建说明',
     'Apache License 2.0 许可与 NOTICE 声明',
-    '中英双语 README 与 AI 协助开发声明',
+    '中英双语 README 与 AI 协助声明',
     '哼作 V0.2 模型权重（Apache 2.0，同仓开源）',
     '音源分离 Open-Unmix umxhq 模型（MIT，同仓开源）',
   ];
   static const List<String> repoHighlightsEn = <String>[
     'Complete Flutter + Kotlin source and build instructions',
     'Apache License 2.0 with NOTICE attribution',
-    'Bilingual README and AI-assistance statement',
+    'Bilingual README and AI assistance statement',
     'HumComposer V0.2 model weights (Apache 2.0, in-repo)',
     'Open-Unmix umxhq stem-separation weights (MIT, in-repo)',
   ];

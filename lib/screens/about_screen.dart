@@ -589,8 +589,8 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
                   const SizedBox(height: 12),
                   _SectionCard(
                     icon: Icons.auto_awesome_rounded,
-                    title: 'AI 协助开发声明',
-                    subtitle: 'AI-Assisted Development',
+                    title: 'AI 协助声明',
+                    subtitle: 'AI Assistance',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
