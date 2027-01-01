@@ -546,11 +546,15 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        // 关于页：手动检查更新（GitHub 最新 Release）→ 下载（进度）→ 安装
+        // 关于页：手动检查更新（GitHub / Gitee 最新 Release）→ 下载（进度）→ 安装
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "chenglu/update").setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
                     "status" -> result.success(UpdateManager.status(applicationContext))
+                    "setSource" -> {
+                        val source = call.argument<String>("source") ?: ""
+                        result.success(UpdateManager.setSource(applicationContext, source))
+                    }
                     "check" -> result.success(UpdateManager.check(applicationContext))
                     "download" -> result.success(UpdateManager.download(applicationContext))
                     "cancelDownload" -> result.success(UpdateManager.cancelDownload())

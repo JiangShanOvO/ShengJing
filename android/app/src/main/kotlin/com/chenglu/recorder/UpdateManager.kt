@@ -13,7 +13,7 @@ import java.util.concurrent.Executors
 import org.json.JSONObject
 
 /**
- * 手动检查更新（关于页）：不主动联网，只在用户点「检查更新」时请求 GitHub 最新 Release，
+ * 手动检查更新（关于页）：不主动联网，只在用户点「检查更新」时请求所选更新源（GitHub / Gitee）的最新 Release，
  * 有更新版本时由用户点「下载」→ 进度条 → 下载完成后按钮变「安装」→ 调起系统安装器。
  *
  * 状态均为进程内内存状态（与 StemJobs 一致），UI 通过 [status] 轮询。
@@ -23,7 +23,11 @@ import org.json.JSONObject
 object UpdateManager {
     private const val REPO = "JiangShanOvO/ShengJing"
     private const val API_LATEST = "https://api.github.com/repos/$REPO/releases/latest"
+    private const val API_LATEST_GITEE = "https://gitee.com/api/v5/repos/$REPO/releases/latest"
     private const val USER_AGENT = "ShengJing-Updater"
+    private const val PREF_SOURCE = "update_source"
+    const val SOURCE_GITHUB = "github"
+    const val SOURCE_GITEE = "gitee"
 
     private val executor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "shenjing-update").apply { isDaemon = true }
@@ -44,6 +48,40 @@ object UpdateManager {
 
     private fun updateDir(context: Context): File =
         File(context.cacheDir, "update").apply { mkdirs() }
+
+    private fun prefs(context: Context) =
+        context.getSharedPreferences("shengyu_settings", Context.MODE_PRIVATE)
+
+    private fun selectedSource(context: Context): String =
+        if (prefs(context).getString(PREF_SOURCE, SOURCE_GITHUB) == SOURCE_GITEE) SOURCE_GITEE else SOURCE_GITHUB
+
+    private fun resetResult() {
+        state = "idle"
+        latestTag = ""
+        latestVersion = ""
+        notes = ""
+        publishedAt = ""
+        htmlUrl = ""
+        apkUrl = ""
+        apkSize = 0L
+        downloaded = 0L
+        error = null
+    }
+
+    /** 切换更新源（GitHub / Gitee）并持久化；只清空上次检查结果，不主动发起网络请求。 */
+    fun setSource(context: Context, source: String): Map<String, Any?> {
+        if (source != SOURCE_GITHUB && source != SOURCE_GITEE) {
+            return mapOf("ok" to false, "source" to selectedSource(context), "error" to "不支持的更新源")
+        }
+        synchronized(this) {
+            if (state == "checking" || state == "downloading") {
+                return mapOf("ok" to false, "source" to selectedSource(context), "error" to "正在检查或下载更新，请稍候再切换更新源")
+            }
+            prefs(context.applicationContext).edit().putString(PREF_SOURCE, source).apply()
+            resetResult()
+        }
+        return mapOf("ok" to true, "source" to source)
+    }
 
     fun currentVersion(context: Context): String {
         return try {
@@ -109,6 +147,7 @@ object UpdateManager {
         cleanupAndProbe(context)
         val m = HashMap<String, Any?>()
         m["ok"] = true
+        m["source"] = selectedSource(context)
         m["state"] = state
         m["currentVersion"] = currentVersion(context)
         m["latestVersion"] = latestVersion
@@ -127,6 +166,7 @@ object UpdateManager {
 
     fun check(context: Context): Map<String, Any?> {
         val app = context.applicationContext
+        val source = selectedSource(app)
         synchronized(this) {
             if (state == "checking" || state == "downloading") {
                 return mapOf("ok" to true, "busy" to true, "state" to state)
@@ -136,7 +176,7 @@ object UpdateManager {
         }
         executor.execute {
             try {
-                val (tag, name, body, html, published, assetName, assetUrl, assetSize) = fetchLatest()
+                val (tag, name, body, html, published, assetName, assetUrl, assetSize) = fetchLatest(source)
                 val ver = tag.removePrefix("v").removePrefix("V")
                 latestTag = tag
                 latestVersion = ver
@@ -180,7 +220,10 @@ object UpdateManager {
         val assetName: String, val assetUrl: String, val assetSize: Long,
     )
 
-    private fun fetchLatest(): Latest {
+    private fun fetchLatest(source: String): Latest =
+        if (source == SOURCE_GITEE) fetchLatestGitee() else fetchLatestGithub()
+
+    private fun fetchLatestGithub(): Latest {
         val conn = (URL(API_LATEST).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 15000
@@ -220,6 +263,58 @@ object UpdateManager {
             if (aUrl.isBlank()) {
                 aName = "ShengJing-$tag.apk"
                 aUrl = "https://github.com/$REPO/releases/download/$tag/$aName"
+            }
+            return Latest(tag, name, body, html, published, aName, aUrl, aSize)
+        } finally {
+            try { conn.disconnect() } catch (_: Throwable) { }
+        }
+    }
+
+    private fun fetchLatestGitee(): Latest {
+        val conn = (URL(API_LATEST_GITEE).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15000
+            readTimeout = 20000
+            setRequestProperty("User-Agent", USER_AGENT)
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            val code = conn.responseCode
+            if (code != 200) {
+                val msg = when (code) {
+                    404 -> "Gitee 暂无已发布版本"
+                    403, 429 -> "请求太频繁，请稍后再试"
+                    else -> "检查更新失败（HTTP $code）"
+                }
+                throw IllegalStateException(msg)
+            }
+            val text = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val obj = JSONObject(text)
+            val tag = obj.optString("tag_name")
+            if (tag.isBlank()) throw IllegalStateException("未找到可用的版本信息")
+            val name = obj.optString("name")
+            val body = obj.optString("body")
+            val html = "https://gitee.com/$REPO/releases/tag/$tag"
+            val published = obj.optString("created_at")
+            var aName = ""
+            var aUrl = ""
+            var aSize = 0L
+            val assets = obj.optJSONArray("assets")
+            if (assets != null) {
+                for (i in 0 until assets.length()) {
+                    val a = assets.optJSONObject(i) ?: continue
+                    val n = a.optString("name")
+                    if (n.endsWith(".apk", ignoreCase = true)) {
+                        aName = n
+                        aUrl = a.optString("browser_download_url")
+                        aSize = a.optLong("size")
+                        break
+                    }
+                }
+            }
+            if (aUrl.isBlank()) {
+                aName = "ShengJing-$tag.apk"
+                aUrl = "https://gitee.com/$REPO/releases/download/$tag/$aName"
             }
             return Latest(tag, name, body, html, published, aName, aUrl, aSize)
         } finally {
@@ -271,7 +366,10 @@ object UpdateManager {
         }
         try {
             val code = conn.responseCode
-            if (code != 200) throw IllegalStateException("下载失败（HTTP $code）")
+            if (code != 200) {
+                val msg = if (code == 404) "下载失败（HTTP 404）：该更新源暂未提供安装包" else "下载失败（HTTP $code）"
+                throw IllegalStateException(msg)
+            }
             val total = conn.contentLengthLong
             if (total > 0) {
                 apkSize = total

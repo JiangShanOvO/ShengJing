@@ -12,6 +12,7 @@ class AboutInfo {
   static const String copyrightLine = 'Copyright (c) 2026 Guo Xinjie (GitHub: @JiangShanOvO)';
 
   static const String repoUrl = 'https://github.com/JiangShanOvO/ShengJing';
+  static const String giteeRepoUrl = 'https://gitee.com/JiangShanOvO/ShengJing';
   static const String issuesUrl = '$repoUrl/issues';
   static const String repoLicenseUrl = '$repoUrl/blob/main/LICENSE';
   static const String licenseName = 'Apache License 2.0';
@@ -23,9 +24,9 @@ class AboutInfo {
       'Initiated, designed, and directed by Guo Xinjie. AI assistance was used for implementation, refactoring, documentation, and build troubleshooting. Product decisions and acceptance remain the author\'s. AI tools hold no copyright.';
 
   static const String privacyText =
-      '音频分析、降噪、变调、混音、编曲合成、扒谱、哼作编配、音源分离与 PDF 导出均在本机离线完成。应用不接入云端 AI，不上传音频、文本或使用记录；仅在你主动点击「检查更新」时访问 GitHub 获取版本信息，安装包由你手动确认后才会下载、安装。';
+      '音频分析、降噪、变调、混音、编曲合成、扒谱、哼作编配、音源分离与 PDF 导出均在本机离线完成。应用不接入云端 AI，不上传音频、文本或使用记录；仅在你主动点击「检查更新」时访问所选更新源（GitHub 或 Gitee）获取版本信息，安装包由你手动确认后才会下载、安装。';
   static const String privacyTextEn =
-      'Audio analysis, noise reduction, pitch shifting, mixing, synthesis, transcription, HumComposer arrangement, stem separation, and PDF export run entirely on-device. No cloud AI is integrated; recordings and usage data are never uploaded. The app contacts GitHub only when you tap "Check for updates", and a new APK is downloaded and installed only after your confirmation.';
+      'Audio analysis, noise reduction, pitch shifting, mixing, synthesis, transcription, HumComposer arrangement, stem separation, and PDF export run entirely on-device. No cloud AI is integrated; recordings and usage data are never uploaded. The app contacts the selected update source (GitHub or Gitee) only when you tap "Check for updates", and a new APK is downloaded and installed only after your confirmation.';
 
   static const List<String> repoHighlights = <String>[
     '完整 Flutter + Kotlin 源码与构建说明',

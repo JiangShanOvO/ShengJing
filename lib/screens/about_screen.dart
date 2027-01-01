@@ -7,8 +7,8 @@ import '../about_info.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
-/// 「关于」页：版本与手动检查更新、作者、GitHub 仓库、Apache 2.0 开源协议、AI 协助声明与隐私说明。
-/// 不做启动自动更新：只有用户点「检查更新」才会请求 GitHub 最新 Release。
+/// 「关于」页：版本与手动检查更新、作者、GitHub / Gitee 仓库、Apache 2.0 开源协议、AI 协助声明与隐私说明。
+/// 不做启动自动更新：只有用户点「检查更新」才会请求所选更新源（GitHub / Gitee）最新 Release。
 class AboutScreen extends StatefulWidget {
   const AboutScreen({super.key});
 
@@ -70,6 +70,37 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
       await _upd.invokeMethod('check');
     } catch (_) {}
     _syncPoll();
+  }
+
+  Future<void> _setSource(String src) async {
+    final cur = _u['source']?.toString() ?? 'github';
+    if (cur == src) return;
+    final st = _u['state']?.toString() ?? 'idle';
+    if (st == 'checking' || st == 'downloading') {
+      _snack('正在更新，请稍候再切换更新源');
+      return;
+    }
+    try {
+      final r = await _upd.invokeMethod<Map>('setSource', <String, dynamic>{'source': src});
+      if (r != null && r['ok'] != true) {
+        _snack(r['error']?.toString() ?? '切换更新源失败');
+        return;
+      }
+    } catch (_) {
+      _snack('切换更新源失败');
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _u = <String, dynamic>{
+          ..._u,
+          'source': src,
+          'state': 'idle',
+          'latestVersion': '',
+          'latestTag': '',
+          'notes': '',
+          'error': null,
+        });
+    await _refresh();
   }
 
   Future<void> _download() async {
@@ -159,6 +190,8 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
 
   Widget _updateBody() {
     final st = _u['state']?.toString() ?? 'idle';
+    final src = _u['source']?.toString() ?? 'github';
+    final srcName = src == 'gitee' ? 'Gitee' : 'GitHub';
     final latest = _u['latestVersion']?.toString() ?? '';
     final err = _u['error']?.toString() ?? '';
     final size = (_u['apkSize'] as num?)?.toDouble() ?? 0;
@@ -171,7 +204,7 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
           children: [
             SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.blue600)),
             const SizedBox(width: 8),
-            Text('正在检查 GitHub 最新版本…', style: TextStyle(fontSize: 11.4, color: AppColors.inkSoft)),
+            Text('正在检查 $srcName 最新版本…', style: TextStyle(fontSize: 11.4, color: AppColors.inkSoft)),
           ],
         ),
       );
@@ -213,10 +246,11 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
                     style: TextStyle(fontSize: 10.8, color: AppColors.inkSoft, height: 1.45),
                   ),
                 ],
-                if (size > 0) ...[
-                  const SizedBox(height: 5),
-                  Text('安装包 ${_mb(size)}', style: TextStyle(fontSize: 10.4, color: AppColors.muted)),
-                ],
+                const SizedBox(height: 5),
+                Text(
+                  size > 0 ? '来源 $srcName · 安装包 ${_mb(size)}' : '来源 $srcName',
+                  style: TextStyle(fontSize: 10.4, color: AppColors.muted),
+                ),
               ],
             ),
           ),
@@ -253,7 +287,7 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
             children: [
               Expanded(
                 child: Text(
-                  size > 0 ? '正在下载 v$latest · $pct% · ${_mb(got)} / ${_mb(size)}' : '正在下载 v$latest · ${_mb(got)}',
+                  size > 0 ? '正在从 $srcName 下载 v$latest · $pct% · ${_mb(got)} / ${_mb(size)}' : '正在从 $srcName 下载 v$latest · ${_mb(got)}',
                   style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.inkSoft),
                 ),
               ),
@@ -337,6 +371,9 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
     final dark = theme.isDark;
     final st = _u['state']?.toString() ?? 'idle';
     final curVer = _u['currentVersion']?.toString() ?? AboutInfo.version;
+    final src = _u['source']?.toString() ?? 'github';
+    final srcName = src == 'gitee' ? 'Gitee' : 'GitHub';
+    final updating = st == 'checking' || st == 'downloading';
     return AnimatedBuilder(
       animation: theme,
       builder: (context, _) {
@@ -378,7 +415,7 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
                                 children: [
                                   Text('当前版本 v$curVer', style: TextStyle(fontSize: 13.4, fontWeight: FontWeight.w800, color: AppColors.ink)),
                                   const SizedBox(height: 2),
-                                  Text('不自动更新；点击右侧按钮检查 GitHub 最新版本', style: TextStyle(fontSize: 10.6, color: AppColors.muted, height: 1.35)),
+                                  Text('不自动更新；点击右侧按钮检查 $srcName 最新版本', style: TextStyle(fontSize: 10.6, color: AppColors.muted, height: 1.35)),
                                 ],
                               ),
                             ),
@@ -388,6 +425,20 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
                               label: st == 'checking' ? '检查中…' : '检查更新',
                               highlight: false,
                               onTap: _check,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Text('更新源', style: TextStyle(fontSize: 11.2, fontWeight: FontWeight.w700, color: AppColors.inkSoft)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _UpdateSourceSwitch(
+                                source: src,
+                                enabled: !updating,
+                                onChanged: _setSource,
+                              ),
                             ),
                           ],
                         ),
@@ -516,6 +567,11 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
                               label: '打开 GitHub 仓库',
                               primary: true,
                               onTap: () => _openUrl(context, AboutInfo.repoUrl),
+                            ),
+                            _ActionChipButton(
+                              icon: Icons.public_rounded,
+                              label: '打开 Gitee 仓库',
+                              onTap: () => _openUrl(context, AboutInfo.giteeRepoUrl),
                             ),
                             _ActionChipButton(
                               icon: Icons.copy_rounded,
@@ -838,6 +894,85 @@ class _ActionChipButton extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _UpdateSourceSwitch extends StatelessWidget {
+  final String source;
+  final bool enabled;
+  final ValueChanged<String> onChanged;
+  const _UpdateSourceSwitch({required this.source, required this.enabled, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: enabled ? 1 : 0.55,
+      child: Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: AppColors.sky50,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.sky150),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: _SourceTab(
+                icon: Icons.code_rounded,
+                label: 'GitHub',
+                selected: source == 'github',
+                enabled: enabled,
+                onTap: () => onChanged('github'),
+              ),
+            ),
+            const SizedBox(width: 3),
+            Expanded(
+              child: _SourceTab(
+                icon: Icons.public_rounded,
+                label: 'Gitee',
+                selected: source == 'gitee',
+                enabled: enabled,
+                onTap: () => onChanged('gitee'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SourceTab extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final bool enabled;
+  final VoidCallback onTap;
+  const _SourceTab({required this.icon, required this.label, required this.selected, required this.enabled, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: enabled ? onTap : null,
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 170),
+        height: 34,
+        decoration: BoxDecoration(
+          color: selected ? AppColors.white : Colors.transparent,
+          borderRadius: BorderRadius.circular(11),
+          boxShadow: selected ? AppShadows.soft : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 14, color: selected ? AppColors.blue700 : AppColors.muted),
+            const SizedBox(width: 5),
+            Text(label, style: TextStyle(fontSize: 11.4, fontWeight: FontWeight.w700, color: selected ? AppColors.blue800 : AppColors.muted)),
+          ],
         ),
       ),
     );

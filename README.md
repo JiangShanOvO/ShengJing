@@ -43,7 +43,7 @@
 | 哼作（Beta） | 选录音/音频 → 本地转音谱 → 曲风与情绪 → 由端侧 V0.2 模型 + 规则基线生成五轨编配 → 试听 / 保存编曲工程 / 导出 MIDI 与旋律 PDF |
 | 拼接台 | 多 take 留段拼接、交叉淡化 |
 | 节拍器 | 后台播放、拍号与细分、Tap 测速 |
-| 关于 | 版本、检查更新（手动检查 GitHub 最新版 → 下载进度 → 安装）、作者、仓库链接、开源协议与 AI 协助声明 |
+| 关于 | 版本、检查更新（手动选择 GitHub / Gitee 更新源检查最新版 → 下载进度 → 安装）、作者、仓库链接、开源协议与 AI 协助声明 |
 
 > 注：仓库首个基线提交为 `v0.0.17`；当前版本 `v0.2.3` 在 `v0.2.2` 基础上加入录音台实时处理链与环境检测、多手机主从同步录音、录音库简版体检、可定位问题事件与更丰富分析指标、效果链预设库、可编辑旋律草稿与 MusicXML 导出、下载中心/跨应用收件箱/批量任务（转换、分析、4 轨音源分离）；`v0.2.0` 是第二大版本更新（详见版本历史）。
 
@@ -162,7 +162,7 @@ Two product principles guide the app:
 | HumComposer (Beta) | Pick a recording/audio → local melody transcription → style & mood → five-track arrangement by the on-device V0.2 model + rule baseline → preview / save to Composer / export MIDI & melody PDF |
 | Comping | Multi-take segment selection and crossfade assembly |
 | Metronome | Background playback, time signatures and subdivisions, tap tempo |
-| About | Version, manual "Check for updates" (GitHub latest release → download progress → install), author, repository link, license, and AI-assistance statement |
+| About | Version, manual "Check for updates" (choose GitHub / Gitee source → download progress → install), author, repository link, license, and AI-assistance statement |
 
 > The initial open-source baseline is `v0.0.17`; the current release `v0.2.2` removes the overall score, adds "大叔音 / 女王音" voice types and "仅娱乐参考" labels, splits PDF curves into one-per-chart, and adds rename for conversion files; `v0.2.0` is the second major version (see the Chinese changelog above).
 
@@ -186,6 +186,7 @@ Test scripts are not included in the source repository or source archive.
 
 - Core recording, analysis, composing, transcription, and metronome features run entirely on-device.
 - No cloud AI services are integrated; no audio, text, or usage data is uploaded.
+- The app contacts the selected update source (GitHub or Gitee) only when you tap "Check for updates".
 - Recordings are saved to `Download/声镜`; project files stay in the app-private directory, and exports are written to `Download/声镜/导出`.
 
 ### License

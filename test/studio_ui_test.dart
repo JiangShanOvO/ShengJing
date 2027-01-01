@@ -291,7 +291,7 @@ void main() {
     // 预设：载入内置预设后回到机架
     await tester.tap(find.text('预设'));
     await tester.pumpAndSettle();
-    expect(find.text('效果机架预设'), findsOneWidget);
+    expect(find.text('效果链预设库'), findsOneWidget);
     await tester.tap(find.text('人声清晰'));
     await tester.pumpAndSettle();
     expect(find.text('效果机架 · 离线渲染'), findsOneWidget);

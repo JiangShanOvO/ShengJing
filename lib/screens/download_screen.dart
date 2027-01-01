@@ -6,7 +6,6 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import '../batch_task_center.dart';
-import '../bridge.dart';
 import '../composer_projects.dart';
 import '../controller.dart';
 import '../export_center.dart';
@@ -496,7 +495,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
             children: [
               Container(width: 3, height: 14, decoration: BoxDecoration(color: AppColors.blue700, borderRadius: BorderRadius.circular(3))),
               const SizedBox(width: 6),
-              Text(exportWorkspaceLabel(lastWs!), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.ink)),
+              Text(exportWorkspaceLabel(lastWs), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.ink)),
               const SizedBox(width: 6),
               Text('$count', style: TextStyle(fontSize: 11, color: AppColors.muted)),
             ],

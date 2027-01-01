@@ -1,8 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/services.dart';
-
 import 'bridge.dart';
 import 'composer_projects.dart';
 import 'lab_controller.dart';

@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 
-import 'bridge.dart';
 import 'lab_models.dart';
 import 'models.dart';
 import 'studio_models.dart';

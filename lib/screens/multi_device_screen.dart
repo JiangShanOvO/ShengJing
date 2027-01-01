@@ -35,7 +35,6 @@ class _MultiDeviceScreenState extends State<MultiDeviceScreen> {
 
   // 当前角色/会话
   String _role = '';
-  String _sessionId = '';
   String _sessionName = '';
   String _code = '';
   String _ip = '';
@@ -124,7 +123,6 @@ class _MultiDeviceScreenState extends State<MultiDeviceScreen> {
           .toList();
       setState(() {
         _role = 'master';
-        _sessionId = r['sessionId']?.toString() ?? '';
         _sessionName = r['sessionName']?.toString() ?? '';
         _code = r['code']?.toString() ?? '';
         _ip = r['ip']?.toString() ?? '';
@@ -142,7 +140,6 @@ class _MultiDeviceScreenState extends State<MultiDeviceScreen> {
       setState(() {
         _role = 'child';
         _connected = r['connected'] == true;
-        _sessionId = r['sessionId']?.toString() ?? '';
         _ip = r['ip']?.toString() ?? '';
         _code = r['code']?.toString() ?? '';
         _autoUpload = r['autoUpload'] != false;
@@ -174,7 +171,6 @@ class _MultiDeviceScreenState extends State<MultiDeviceScreen> {
     } else if (_role.isNotEmpty) {
       setState(() {
         _role = '';
-        _sessionId = '';
         _devices = const <SyncDevice>[];
         _connected = false;
         _state = 'idle';
@@ -282,7 +278,6 @@ class _MultiDeviceScreenState extends State<MultiDeviceScreen> {
     if (!mounted) return;
     setState(() {
       _role = '';
-      _sessionId = '';
       _devices = const <SyncDevice>[];
       _connected = false;
     });
@@ -437,11 +432,6 @@ class _MultiDeviceScreenState extends State<MultiDeviceScreen> {
       ]),
     );
   }
-
-  Widget _label(String t) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Text(t, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.muted)),
-      );
 
   Widget _entryBody() {
     return Column(children: [
