@@ -37,6 +37,7 @@ object UpdateManager {
     @Volatile private var latestTag: String = ""
     @Volatile private var latestVersion: String = ""
     @Volatile private var apkUrl: String = ""
+    @Volatile private var apkParts: List<AssetPart> = emptyList()
     @Volatile private var apkSize: Long = 0L
     @Volatile private var downloaded: Long = 0L
     @Volatile private var error: String? = null
@@ -63,6 +64,7 @@ object UpdateManager {
         publishedAt = ""
         htmlUrl = ""
         apkUrl = ""
+        apkParts = emptyList()
         apkSize = 0L
         downloaded = 0L
         error = null
@@ -176,7 +178,7 @@ object UpdateManager {
         }
         executor.execute {
             try {
-                val (tag, name, body, html, published, assetName, assetUrl, assetSize) = fetchLatest(source)
+                val (tag, name, body, html, published, assetName, assetUrl, assetSize, parts) = fetchLatest(source)
                 val ver = tag.removePrefix("v").removePrefix("V")
                 latestTag = tag
                 latestVersion = ver
@@ -184,6 +186,7 @@ object UpdateManager {
                 publishedAt = published
                 htmlUrl = html
                 apkUrl = assetUrl
+                apkParts = parts
                 apkSize = assetSize
                 downloaded = 0L
                 val cur = currentVersion(app)
@@ -215,9 +218,12 @@ object UpdateManager {
         }
     }
 
+    private data class AssetPart(val url: String, val size: Long)
+
     private data class Latest(
         val tag: String, val name: String, val body: String, val html: String, val published: String,
         val assetName: String, val assetUrl: String, val assetSize: Long,
+        val parts: List<AssetPart> = emptyList(),
     )
 
     private fun fetchLatest(source: String): Latest =
@@ -299,6 +305,8 @@ object UpdateManager {
             var aName = ""
             var aUrl = ""
             var aSize = 0L
+            val parts = ArrayList<Pair<Int, AssetPart>>()
+            val partPattern = Regex("(?i)^ShengJing-.*\\.apk\\.part(\\d+)$")
             val assets = obj.optJSONArray("assets")
             if (assets != null) {
                 for (i in 0 until assets.length()) {
@@ -310,7 +318,22 @@ object UpdateManager {
                         aSize = a.optLong("size")
                         break
                     }
+                    val m = partPattern.matchEntire(n)
+                    if (m != null) {
+                        val idx = m.groupValues[1].toIntOrNull() ?: continue
+                        val u = a.optString("browser_download_url")
+                        if (u.isNotBlank()) parts.add(idx to AssetPart(u, a.optLong("size")))
+                    }
                 }
+            }
+            if (aUrl.isBlank() && parts.isNotEmpty()) {
+                val ordered = parts.sortedBy { it.first }.map { it.second }
+                // Gitee releases API 不返回附件 size，用 HEAD 补全总分卷大小，进度条与断点校验才有依据。
+                val sized = ordered.map { if (it.size > 0) it else it.copy(size = headSize(it.url)) }
+                aName = "ShengJing-$tag.apk"
+                aUrl = sized.first().url
+                aSize = sized.sumOf { it.size }
+                return Latest(tag, name, body, html, published, aName, aUrl, aSize, sized)
             }
             if (aUrl.isBlank()) {
                 aName = "ShengJing-$tag.apk"
@@ -320,6 +343,36 @@ object UpdateManager {
         } finally {
             try { conn.disconnect() } catch (_: Throwable) { }
         }
+    }
+
+    /** 跟随 Gitee 302 跳转，用 HEAD 取附件 Content-Length；失败返回 0，不阻断下载。 */
+    private fun headSize(url: String): Long {
+        var current = try { URL(url) } catch (_: Throwable) { return 0L }
+        for (hop in 0 until 5) {
+            val conn = (current.openConnection() as HttpURLConnection).apply {
+                requestMethod = "HEAD"
+                connectTimeout = 15000
+                readTimeout = 15000
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", USER_AGENT)
+                setRequestProperty("Accept", "application/octet-stream")
+            }
+            try {
+                val code = conn.responseCode
+                if (code in 300..399) {
+                    val loc = conn.getHeaderField("Location") ?: return 0L
+                    current = URL(current, loc)
+                    continue
+                }
+                if (code != 200) return 0L
+                return (conn.getHeaderField("Content-Length") ?: "").toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+            } catch (_: Throwable) {
+                return 0L
+            } finally {
+                try { conn.disconnect() } catch (_: Throwable) { }
+            }
+        }
+        return 0L
     }
 
     fun download(context: Context): Map<String, Any?> {
@@ -357,6 +410,10 @@ object UpdateManager {
         val dst = File(dir, "ShengJing-$ver.apk")
         try { part.delete() } catch (_: Throwable) { }
         try { dst.delete() } catch (_: Throwable) { }
+        if (apkParts.isNotEmpty()) {
+            downloadingParts(part, dst)
+            return
+        }
         val conn = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
             connectTimeout = 20000
             readTimeout = 30000
@@ -404,6 +461,67 @@ object UpdateManager {
             state = "downloaded"
         } finally {
             try { conn.disconnect() } catch (_: Throwable) { }
+            if (state != "downloaded") { try { part.delete() } catch (_: Throwable) { } }
+        }
+    }
+
+    /** Gitee 单附件上限 100MB，因此大于 100MB 的安装包按 ShengJing-<tag>.apk.partN 分卷上传，下载后按序拼接。 */
+    private fun downloadingParts(part: File, dst: File) {
+        val parts = apkParts
+        val expected = if (apkSize > 0) apkSize else parts.sumOf { it.size }
+        var written = 0L
+        try {
+            part.outputStream().use { out ->
+                for ((index, asset) in parts.withIndex()) {
+                    val conn = (URL(asset.url).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 20000
+                        readTimeout = 30000
+                        instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", USER_AGENT)
+                        setRequestProperty("Accept", "application/octet-stream")
+                    }
+                    try {
+                        val code = conn.responseCode
+                        if (code != 200) {
+                            val msg = if (code == 404) "下载失败（HTTP 404）：该更新源暂未提供安装包" else "下载失败（HTTP $code）"
+                            throw IllegalStateException(msg)
+                        }
+                        var partBytes = 0L
+                        conn.inputStream.use { input ->
+                            val buf = ByteArray(1 shl 16)
+                            while (true) {
+                                if (cancelRequested) throw IllegalStateException("cancelled")
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                out.write(buf, 0, n)
+                                partBytes += n
+                                written += n
+                                downloaded = written
+                            }
+                        }
+                        if (asset.size > 0 && partBytes != asset.size) {
+                            throw IllegalStateException("第 ${index + 1} 个分卷下载不完整，请重试")
+                        }
+                    } finally {
+                        try { conn.disconnect() } catch (_: Throwable) { }
+                    }
+                }
+            }
+            val len = part.length()
+            val target = if (expected > 0) expected else len
+            if (len < 1024L * 1024L || len < target * 95 / 100) {
+                throw IllegalStateException("下载不完整，请重试")
+            }
+            if (dst.exists()) dst.delete()
+            if (!part.renameTo(dst)) {
+                part.copyTo(dst, overwrite = true)
+                part.delete()
+            }
+            apkFile = dst.absolutePath
+            downloaded = len
+            apkSize = len
+            state = "downloaded"
+        } finally {
             if (state != "downloaded") { try { part.delete() } catch (_: Throwable) { } }
         }
     }

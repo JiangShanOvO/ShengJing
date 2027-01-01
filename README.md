@@ -186,7 +186,7 @@ Test scripts are not included in the source repository or source archive.
 
 - Core recording, analysis, composing, transcription, and metronome features run entirely on-device.
 - No cloud AI services are integrated; no audio, text, or usage data is uploaded.
-- The app contacts the selected update source (GitHub or Gitee) only when you tap "Check for updates".
+- The app contacts the selected update source (GitHub or Gitee) only when you tap "Check for updates". Because Gitee limits each attachment to 100 MB, installers on Gitee are published as `ShengJing-<version>.apk.partN` chunks that the app downloads in order and joins before installation.
 - Recordings are saved to `Download/声镜`; project files stay in the app-private directory, and exports are written to `Download/声镜/导出`.
 
 ### License
