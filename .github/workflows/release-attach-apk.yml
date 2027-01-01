@@ -36,6 +36,7 @@ jobs:
       - name: Attach APK to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: JiangShanOvO/ShengJing
           TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
