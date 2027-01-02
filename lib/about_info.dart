@@ -5,7 +5,7 @@ class AboutInfo {
   static const String appNameEn = 'VoiceMirror';
   static const String humName = '哼作';
   static const String humNameEn = 'HumCompose';
-  static const String version = '0.2.3';
+  static const String version = '0.2.4';
   static const String tagline = '本地离线专业音频工作台';
   static const String taglineEn = 'Local-first offline audio workstation';
 

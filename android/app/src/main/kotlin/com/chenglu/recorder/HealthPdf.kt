@@ -61,7 +61,7 @@ object HealthPdf {
         p.color = soft
         c.drawText("文件：$sourceName", MARGIN, y, p)
         y += 16f
-        c.drawText("生成时间：$createdAt · 声镜 v0.2.3 本机离线估算", MARGIN, y, p)
+        c.drawText("生成时间：$createdAt · 声镜 v0.2.4 本机离线估算", MARGIN, y, p)
 
         // 结论块
         y += 22f
