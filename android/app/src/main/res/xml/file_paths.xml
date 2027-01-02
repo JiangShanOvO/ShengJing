@@ -5,5 +5,5 @@
     <!-- 0.2.3：跨应用分享接收的导入缓存（filesDir/imports/） -->
     <files-path name="imports" path="imports/" />
     <!-- 0.2.3：下载/导出历史中的文件，为旧系统或直接文件路径提供 content:// 共享 -->
-    <external-path name="shengjing_exports" path="Download/声镜/" />
+    <external-path name="voicemirror_exports" path="Download/声镜/" />
 </paths>

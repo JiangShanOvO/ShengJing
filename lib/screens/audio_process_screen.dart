@@ -2401,7 +2401,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
         'chain': p['chain'] is Map ? Map<String, dynamic>.from(p['chain'] as Map) : <String, dynamic>{},
       };
       final exportObj = <String, dynamic>{
-        'format': 'shengjing-preset',
+        'format': 'voicemirror-preset',
         'schemaVersion': 1,
         'app': '声镜',
         'exportedAt': DateTime.now().toIso8601String(),
@@ -2445,7 +2445,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       } catch (_) {
         throw '预设文件不是有效的 JSON，无法导入';
       }
-      if (root['format'] != 'shengjing-preset') throw '这不是声镜效果链预设文件（缺少 format=shengjing-preset）';
+      if (root['format'] != 'voicemirror-preset') throw '这不是声镜效果链预设文件（缺少 format=voicemirror-preset）';
       final schema = (root['schemaVersion'] as num?)?.toInt() ?? 1;
       if (schema > 1) throw '预设文件版本过高（schemaVersion=$schema），请升级声镜后再导入';
       final preset = root['preset'];

@@ -3906,7 +3906,7 @@ private class PitchEv {
     fun importPreset(ctx: Context, args: Map<String, Any?>): Map<String, Any?> {
         val text = args["json"]?.toString() ?: throw IllegalStateException("缺少预设文件内容")
         val root = try { JSONObject(text) } catch (_: Throwable) { throw IllegalStateException("预设文件不是有效的 JSON，无法导入") }
-        if (root.optString("format").isNotEmpty() && root.optString("format") != "shengjing-preset") throw IllegalStateException("这不是声镜效果链预设文件")
+        if (root.optString("format").isNotEmpty() && root.optString("format") != "voicemirror-preset") throw IllegalStateException("这不是声镜效果链预设文件")
         val schema = root.optInt("schemaVersion", 1)
         if (schema > 1) throw IllegalStateException("预设文件版本过高（schemaVersion=$schema），请升级声镜后再导入")
         val p = root.optJSONObject("preset") ?: throw IllegalStateException("预设文件缺少 preset 内容")

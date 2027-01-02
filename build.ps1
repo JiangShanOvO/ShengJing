@@ -4,7 +4,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $flutter = 'D:\flutter\bin\flutter.bat'
-$buildDir = 'D:\shenjing_app'
+$buildDir = 'D:\voicemirror_app'
 $apk = 'D:\录音\build\app\outputs\flutter-apk\app-release.apk'
 Set-Location $buildDir
 & $flutter build apk --release --build-name $BuildName --build-number $BuildNumber

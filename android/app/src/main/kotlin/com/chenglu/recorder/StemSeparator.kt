@@ -351,7 +351,7 @@ object StemJobs {
 
     private val lock = Any()
     private val executor = Executors.newSingleThreadExecutor { r ->
-        Thread(r, "shenjing-stem-sep").apply { isDaemon = true }
+        Thread(r, "voicemirror-stem-sep").apply { isDaemon = true }
     }
     @Volatile private var active: Job? = null
     @Volatile private var last: Job? = null

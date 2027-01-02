@@ -102,7 +102,7 @@ class BrandLockup extends StatelessWidget {
               Padding(
                 padding: EdgeInsets.only(top: 3),
                 child: Text(
-                  tr('SHENGJING · 专业音频工作台', en: 'VOICEMIRROR · PROFESSIONAL AUDIO WORKSTATION'),
+                  tr('VOICEMIRROR · 专业音频工作台', en: 'VOICEMIRROR · PROFESSIONAL AUDIO WORKSTATION'),
                   style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: AppColors.muted, letterSpacing: 1.15),
                 ),
               ),

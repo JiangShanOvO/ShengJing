@@ -127,7 +127,7 @@ object LiveTranscribe {
             record = rec
             running = true
             val stereo = source == "screen"
-            worker = Thread({ loop(rec, stereo) }, "shengjing-live-transcribe").also { it.isDaemon = true; it.start() }
+            worker = Thread({ loop(rec, stereo) }, "voicemirror-live-transcribe").also { it.isDaemon = true; it.start() }
             mapOf("ok" to true, "sampleRate" to SR, "source" to source)
         } catch (t: Throwable) {
             stopInternal()

@@ -17,20 +17,20 @@ import org.json.JSONObject
  * 有更新版本时由用户点「下载」→ 进度条 → 下载完成后按钮变「安装」→ 调起系统安装器。
  *
  * 状态均为进程内内存状态（与 StemJobs 一致），UI 通过 [status] 轮询。
- * 安装包缓存目录：cacheDir/update/ShengJing-<version>.apk；新版本装好后旧安装包在下次
+ * 安装包缓存目录：cacheDir/update/VoiceMirror-<version>.apk；新版本装好后旧安装包在下次
  * [status]/[check] 时自动清理。
  */
 object UpdateManager {
-    private const val REPO = "JiangShanOvO/ShengJing"
+    private const val REPO = "JiangShanOvO/VoiceMirror"
     private const val API_LATEST = "https://api.github.com/repos/$REPO/releases/latest"
     private const val API_LATEST_GITEE = "https://gitee.com/api/v5/repos/$REPO/releases/latest"
-    private const val USER_AGENT = "ShengJing-Updater"
+    private const val USER_AGENT = "VoiceMirror-Updater"
     private const val PREF_SOURCE = "update_source"
     const val SOURCE_GITHUB = "github"
     const val SOURCE_GITEE = "gitee"
 
     private val executor = Executors.newSingleThreadExecutor { r ->
-        Thread(r, "shenjing-update").apply { isDaemon = true }
+        Thread(r, "voicemirror-update").apply { isDaemon = true }
     }
 
     @Volatile private var state: String = "idle" // idle / checking / uptodate / available / downloading / downloaded / error
@@ -107,9 +107,9 @@ object UpdateManager {
     }
 
     private fun versionOfApk(fileName: String): String {
-        // ShengJing-0.2.1.apk -> 0.2.1
+        // VoiceMirror-0.2.1.apk -> 0.2.1
         val base = fileName.removeSuffix(".apk").removeSuffix(".part")
-        return base.removePrefix("ShengJing-")
+        return base.removePrefix("VoiceMirror-")
     }
 
     /** 清理已经安装过的旧安装包（version <= 当前已装版本），并识别是否已有更新的已下载安装包。 */
@@ -190,7 +190,7 @@ object UpdateManager {
                 apkSize = assetSize
                 downloaded = 0L
                 val cur = currentVersion(app)
-                val local = File(updateDir(app), "ShengJing-$ver.apk")
+                val local = File(updateDir(app), "VoiceMirror-$ver.apk")
                 apkFile = if (local.exists() && local.length() > 1024L * 1024L) local.absolutePath else ""
                 state = when {
                     compareVersion(ver, cur) <= 0 -> "uptodate"
@@ -267,7 +267,7 @@ object UpdateManager {
                 }
             }
             if (aUrl.isBlank()) {
-                aName = "ShengJing-$tag.apk"
+                aName = "VoiceMirror-$tag.apk"
                 aUrl = "https://github.com/$REPO/releases/download/$tag/$aName"
             }
             return Latest(tag, name, body, html, published, aName, aUrl, aSize)
@@ -306,7 +306,7 @@ object UpdateManager {
             var aUrl = ""
             var aSize = 0L
             val parts = ArrayList<Pair<Int, AssetPart>>()
-            val partPattern = Regex("(?i)^ShengJing-.*\\.apk\\.part(\\d+)$")
+            val partPattern = Regex("(?i)^.*\\.apk\\.part(\\d+)$")
             val assets = obj.optJSONArray("assets")
             if (assets != null) {
                 for (i in 0 until assets.length()) {
@@ -330,13 +330,13 @@ object UpdateManager {
                 val ordered = parts.sortedBy { it.first }.map { it.second }
                 // Gitee releases API 不返回附件 size，用 HEAD 补全总分卷大小，进度条与断点校验才有依据。
                 val sized = ordered.map { if (it.size > 0) it else it.copy(size = headSize(it.url)) }
-                aName = "ShengJing-$tag.apk"
+                aName = "VoiceMirror-$tag.apk"
                 aUrl = sized.first().url
                 aSize = sized.sumOf { it.size }
                 return Latest(tag, name, body, html, published, aName, aUrl, aSize, sized)
             }
             if (aUrl.isBlank()) {
-                aName = "ShengJing-$tag.apk"
+                aName = "VoiceMirror-$tag.apk"
                 aUrl = "https://gitee.com/$REPO/releases/download/$tag/$aName"
             }
             return Latest(tag, name, body, html, published, aName, aUrl, aSize)
@@ -406,8 +406,8 @@ object UpdateManager {
     private fun downloading(context: Context) {
         val ver = latestVersion
         val dir = updateDir(context)
-        val part = File(dir, "ShengJing-$ver.apk.part")
-        val dst = File(dir, "ShengJing-$ver.apk")
+        val part = File(dir, "VoiceMirror-$ver.apk.part")
+        val dst = File(dir, "VoiceMirror-$ver.apk")
         try { part.delete() } catch (_: Throwable) { }
         try { dst.delete() } catch (_: Throwable) { }
         if (apkParts.isNotEmpty()) {
@@ -465,7 +465,7 @@ object UpdateManager {
         }
     }
 
-    /** Gitee 单附件上限 100MB，因此大于 100MB 的安装包按 ShengJing-<tag>.apk.partN 分卷上传，下载后按序拼接。 */
+    /** Gitee 单附件上限 100MB，因此大于 100MB 的安装包按 VoiceMirror-<tag>.apk.partN 分卷上传，下载后按序拼接。 */
     private fun downloadingParts(part: File, dst: File) {
         val parts = apkParts
         val expected = if (apkSize > 0) apkSize else parts.sumOf { it.size }

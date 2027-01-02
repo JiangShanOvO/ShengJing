@@ -2,7 +2,7 @@
 
 ## English
 
-ShengJing (声镜) is a project initiated, designed, and directed by Guo Xinjie
+VoiceMirror (声镜) is a project initiated, designed, and directed by Guo Xinjie
 (@JiangShanOvO). AI assistance was used during development for code
 generation, refactoring, documentation drafting, test scaffolding, and build
 troubleshooting.
@@ -16,7 +16,7 @@ Third-party components listed in `NOTICE` remain under their own licenses.
 
 ## 中文
 
-「声镜」（ShengJing）由 Guo Xinjie（@JiangShanOvO）发起、设计并主导开发。
+「声镜」（VoiceMirror）由 Guo Xinjie（@JiangShanOvO）发起、设计并主导开发。
 开发过程中使用 AI 协助完成代码生成、重构、文档草拟、测试脚手架与构建排错。
 
 项目的产品构想、功能需求、交互设计、架构选择、验收标准、真机测试与最终

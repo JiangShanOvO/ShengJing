@@ -58,7 +58,7 @@ class ComposerBridge {
       }
     } catch (_) {}
     // 桌面/测试环境兜底
-    final fallback = '${Directory.systemTemp.path}/shengjing_composer';
+    final fallback = '${Directory.systemTemp.path}/voicemirror_composer';
     try {
       Directory(fallback).createSync(recursive: true);
     } catch (_) {}

@@ -1,4 +1,4 @@
-# 声镜 · ShengJing
+# 声镜 · VoiceMirror
 
 > 本地离线专业音频工作台 · 一款面向 Android 手机的单机音频创作工具箱  
 > A local-first, offline professional audio workstation for Android.
@@ -7,7 +7,7 @@
 [![Platform](https://img.shields.io/badge/platform-Android%208.0%2B-3ddc84.svg)](https://developer.android.com)
 [![Version](https://img.shields.io/badge/version-v0.2.4-168dff.svg)](#版本历史--version-history)
 
-- 仓库 / Repository: <https://github.com/JiangShanOvO/ShengJing>
+- 仓库 / Repository: <https://github.com/JiangShanOvO/VoiceMirror>
 - 作者 / Author: **Guo Xinjie** (GitHub: [@JiangShanOvO](https://github.com/JiangShanOvO))
 - 版权 / Copyright: `Copyright (c) 2026 Guo Xinjie (GitHub: @JiangShanOvO)`
 - 开源协议 / License: [Apache License 2.0](LICENSE)
@@ -189,7 +189,7 @@ Test scripts are not included in the source repository or source archive.
 
 - Core recording, analysis, composing, transcription, and metronome features run entirely on-device.
 - No cloud AI services are integrated; no audio, text, or usage data is uploaded.
-- The app contacts the selected update source (GitHub or Gitee) only when you tap "Check for updates". Because Gitee limits each attachment to 100 MB, installers on Gitee are published as `ShengJing-<version>.apk.partN` chunks that the app downloads in order and joins before installation.
+- The app contacts the selected update source (GitHub or Gitee) only when you tap "Check for updates". Because Gitee limits each attachment to 100 MB, installers on Gitee are published as `VoiceMirror-<version>.apk.partN` chunks that the app downloads in order and joins before installation.
 - Recordings are saved to `Download/声镜`; project files stay in the app-private directory, and exports are written to `Download/声镜/导出`.
 
 ### License
@@ -206,13 +206,13 @@ Copyright (c) 2026 Guo Xinjie (GitHub: @JiangShanOvO)
 
 ### AI Assistance
 
-ShengJing was initiated, designed, and directed by **Guo Xinjie**. AI assistance was used during development for code generation, refactoring, documentation drafting, test scaffolding, and build troubleshooting. Product vision, requirements, interaction design, architecture, and acceptance testing were defined and reviewed by the author. AI tools hold no copyright in this project. See [`AI_ASSISTANCE.md`](AI_ASSISTANCE.md) for the full bilingual statement.
+VoiceMirror was initiated, designed, and directed by **Guo Xinjie**. AI assistance was used during development for code generation, refactoring, documentation drafting, test scaffolding, and build troubleshooting. Product vision, requirements, interaction design, architecture, and acceptance testing were defined and reviewed by the author. AI tools hold no copyright in this project. See [`AI_ASSISTANCE.md`](AI_ASSISTANCE.md) for the full bilingual statement.
 
 ### Author & Links
 
 - Author: **Guo Xinjie** (GitHub: [@JiangShanOvO](https://github.com/JiangShanOvO))
-- Repository: <https://github.com/JiangShanOvO/ShengJing>
-- Issues: <https://github.com/JiangShanOvO/ShengJing/issues>
+- Repository: <https://github.com/JiangShanOvO/VoiceMirror>
+- Issues: <https://github.com/JiangShanOvO/VoiceMirror/issues>
 
 ### Third-Party Components
 

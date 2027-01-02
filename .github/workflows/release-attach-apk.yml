@@ -25,20 +25,20 @@ jobs:
           for i in 1 2 3; do
             curl -fL --retry 4 --retry-delay 3 --connect-timeout 20 \
               -o "dist/part${i}" \
-              "https://gitee.com/JiangShanOvO/ShengJing/releases/download/${TAG}/ShengJing-${TAG}.apk.part${i}"
+              "https://gitee.com/JiangShanOvO/VoiceMirror/releases/download/${TAG}/VoiceMirror-${TAG}.apk.part${i}"
           done
-          cat dist/part1 dist/part2 dist/part3 > "dist/ShengJing-${TAG}.apk"
-          SHA=$(sha256sum "dist/ShengJing-${TAG}.apk" | awk '{print $1}')
+          cat dist/part1 dist/part2 dist/part3 > "dist/VoiceMirror-${TAG}.apk"
+          SHA=$(sha256sum "dist/VoiceMirror-${TAG}.apk" | awk '{print $1}')
           echo "APK sha256=${SHA}"
           test "${SHA}" = "389258f3a49c869641deae255f5ed9545ae210c89e1081dc725ccee3a767a9c5"
-          ls -lh "dist/ShengJing-${TAG}.apk"
+          ls -lh "dist/VoiceMirror-${TAG}.apk"
 
       - name: Attach APK to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: JiangShanOvO/ShengJing
+          GH_REPO: JiangShanOvO/VoiceMirror
           TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          gh release upload "${TAG}" "dist/ShengJing-${TAG}.apk" --clobber
+          gh release upload "${TAG}" "dist/VoiceMirror-${TAG}.apk" --clobber
           gh release view "${TAG}" --json assets --jq '.assets[] | "\(.name) \(.size)"'

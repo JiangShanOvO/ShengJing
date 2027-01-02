@@ -101,7 +101,7 @@ class _SplashScreen extends StatelessWidget {
                 Text(AppLanguageController.instance.appName, style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700, color: AppColors.ink, letterSpacing: 4, height: 1.1)),
                 const SizedBox(height: 7),
                 Text(
-                  tr('SHENGJING · 专业音频工作台', en: 'VOICEMIRROR · PROFESSIONAL AUDIO WORKSTATION'),
+                  tr('VOICEMIRROR · 专业音频工作台', en: 'VOICEMIRROR · PROFESSIONAL AUDIO WORKSTATION'),
                   style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppColors.muted, letterSpacing: 2.0),
                 ),
                 const SizedBox(height: 14),

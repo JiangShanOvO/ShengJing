@@ -449,7 +449,7 @@ object HumJobs {
 
     private val lock = Any()
     private val executor = Executors.newSingleThreadExecutor { r ->
-        Thread(r, "shenjing-hum-gen").apply { isDaemon = true }
+        Thread(r, "voicemirror-hum-gen").apply { isDaemon = true }
     }
     @Volatile private var active: Job? = null
     @Volatile private var last: Job? = null

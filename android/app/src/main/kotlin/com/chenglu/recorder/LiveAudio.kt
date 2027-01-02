@@ -71,7 +71,7 @@ object LiveAudio {
                 "chroma" to List(12) { 0.0 },
                 "deviceId" to deviceId
             )
-            worker = Thread({ loop(rec) }, "shengjing-live").also { it.isDaemon = true; it.start() }
+            worker = Thread({ loop(rec) }, "voicemirror-live").also { it.isDaemon = true; it.start() }
             mapOf("ok" to true, "sampleRate" to SR)
         } catch (t: Throwable) {
             stopInternal()

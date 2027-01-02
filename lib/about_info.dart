@@ -13,8 +13,8 @@ class AboutInfo {
   static const String authorHandle = '@JiangShanOvO';
   static const String copyrightLine = 'Copyright (c) 2026 Guo Xinjie (GitHub: @JiangShanOvO)';
 
-  static const String repoUrl = 'https://github.com/JiangShanOvO/ShengJing';
-  static const String giteeRepoUrl = 'https://gitee.com/JiangShanOvO/ShengJing';
+  static const String repoUrl = 'https://github.com/JiangShanOvO/VoiceMirror';
+  static const String giteeRepoUrl = 'https://gitee.com/JiangShanOvO/VoiceMirror';
   static const String issuesUrl = '$repoUrl/issues';
   static const String repoLicenseUrl = '$repoUrl/blob/main/LICENSE';
   static const String licenseName = 'Apache License 2.0';

@@ -34,7 +34,7 @@ import java.util.UUID
  * 索引只是缓存，丢失后可通过 [scan] 重新从 MediaStore / 文件系统恢复。
  */
 object ExportStore {
-    private const val PREFS = "shengjing_export_center"
+    private const val PREFS = "voicemirror_export_center"
     private const val KEY_RECORDS = "records_v1"
     private const val EXPORT_ROOT = "声镜"
     private val lock = Any()
@@ -75,7 +75,7 @@ object ExportStore {
             "zip" -> "application/zip"
             "musicxml" -> "application/vnd.recordare.musicxml+xml"
             "mxl" -> "application/vnd.recordare.musicxml"
-            "sjpreset" -> "application/x-shengjing-preset"
+            "sjpreset" -> "application/x-voicemirror-preset"
             "mp4" -> "video/mp4"
             "mov" -> "video/quicktime"
             "mkv" -> "video/x-matroska"
@@ -591,7 +591,7 @@ object ExportStore {
  * 跨应用分享进来的文件暂存区：复制到应用私有 imports 目录，等待用户选择处理入口。
  */
 object ShareInbox {
-    private const val PREFS = "shengjing_export_center"
+    private const val PREFS = "voicemirror_export_center"
     private const val KEY_PENDING = "pending_imports_v1"
 
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

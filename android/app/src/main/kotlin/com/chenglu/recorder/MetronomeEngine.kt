@@ -40,7 +40,7 @@ object MetronomeEngine {
             tickCount = 0L
             beatIndex = 0
             subIndex = 0
-            thread = Thread({ loop() }, "shenjing-metronome").apply {
+            thread = Thread({ loop() }, "voicemirror-metronome").apply {
                 priority = Thread.MAX_PRIORITY
                 start()
             }
