@@ -44,6 +44,7 @@
 | 拼接台 | 多 take 留段拼接、交叉淡化 |
 | 节拍器 | 后台播放、拍号与细分、Tap 测速 |
 | 关于 | 版本、检查更新（手动选择 GitHub / Gitee 更新源检查最新版 → 下载进度 → 安装）、作者、仓库链接、开源协议与 AI 协助声明 |
+| 设置 | 语言切换（简体中文 / English，全应用即时生效并持久化）、主题色系、夜间模式、应用图标 |
 
 > 注：仓库首个基线提交为 `v0.0.17`；当前版本 `v0.2.4` 在 `v0.2.3` 基础上加入全应用中英文切换（设置内「语言 / Language」，英文界面品牌名为 VoiceMirror / HumCompose）与左侧栏布局重排；`v0.2.3` 加入录音台实时处理链与环境检测、多手机主从同步录音、录音库简版体检、可定位问题事件与更丰富分析指标、效果链预设库、可编辑旋律草稿与 MusicXML 导出、下载中心/跨应用收件箱/批量任务（转换、分析、4 轨音源分离）；`v0.2.0` 是第二大版本更新（详见版本历史）。
 
@@ -138,7 +139,7 @@ Copyright (c) 2026 Guo Xinjie (GitHub: @JiangShanOvO)
 
 ### Overview
 
-**ShengJing (声镜)** is a local-first, offline audio workstation for Android. It covers a complete creative workflow: recording, analysis, editing, multitrack processing, composing, transcribing, and metronome practice.
+**VoiceMirror (声镜)** is a local-first, offline audio workstation for Android. It covers a complete creative workflow: recording, analysis, editing, multitrack processing, composing, transcribing, and metronome practice. The interface supports Simplified Chinese and English, with the English brand names **VoiceMirror** and **HumCompose**.
 
 Two product principles guide the app:
 
@@ -160,12 +161,13 @@ Two product principles guide the app:
 | Harmony Detection | Chord recognition, key analysis, recording comparison |
 | Composer | Piano roll, many instrument timbres with search, velocity/vibrato/portamento, box-select copy/move, step-width zoom, MIDI import/export, project import/export |
 | Transcriber | Real-time / audio / screen-recording transcription, staff notation / numbered notation / both, PDF export |
-| HumComposer (Beta) | Pick a recording/audio → local melody transcription → style & mood → five-track arrangement by the on-device V0.2 model + rule baseline → preview / save to Composer / export MIDI & melody PDF |
+| HumCompose (Beta) | Pick a recording/audio → local melody transcription → style & mood → five-track arrangement by the on-device V0.2 model + rule baseline → preview / save to Composer / export MIDI & melody PDF |
 | Comping | Multi-take segment selection and crossfade assembly |
 | Metronome | Background playback, time signatures and subdivisions, tap tempo |
+| Settings | Language switch (Simplified Chinese / English, applied instantly across the whole app and persisted), theme palettes, dark mode, app icon |
 | About | Version, manual "Check for updates" (choose GitHub / Gitee source → download progress → install), author, repository link, license, and AI-assistance statement |
 
-> The initial open-source baseline is `v0.0.17`; the current release `v0.2.2` removes the overall score, adds "大叔音 / 女王音" voice types and "仅娱乐参考" labels, splits PDF curves into one-per-chart, and adds rename for conversion files; `v0.2.0` is the second major version (see the Chinese changelog above).
+> The initial open-source baseline is `v0.0.17`; the current release `v0.2.4` adds full-app Simplified Chinese / English switching (Settings → Language, English brand names VoiceMirror / HumCompose, covering every page, drawer, dialog, hint, tooltip and canvas text) and the reorganized left drawer (Home pinned at top, About · version in the header, Downloads and Settings in two columns at the bottom). `v0.2.3` added the recorder live processing chain and environment check, multi-device synchronized recording, quick recording health reports, locatable audio issues, effect-chain presets, editable melody drafts with MusicXML export, the download center / cross-app inbox, and batch tasks; `v0.2.0` is the second major version (see the Chinese changelog above).
 
 ### Requirements & Build
 
@@ -214,7 +216,7 @@ ShengJing was initiated, designed, and directed by **Guo Xinjie**. AI assistance
 
 ### Third-Party Components
 
-- **HumComposer V0.2 model (`android/app/src/main/assets/hum_v0.2_kv.onnx`)** — project-owned on-device arrangement model, released under the Apache License 2.0 together with this repository; the training code is not open-sourced.
+- **HumCompose V0.2 model (`android/app/src/main/assets/hum_v0.2_kv.onnx`)** — project-owned on-device arrangement model, released under the Apache License 2.0 together with this repository; the training code is not open-sourced.
 - **Open-Unmix umxhq model (`android/app/src/main/assets/umxhq_{vocals,drums,bass,other}.onnx`)** — 4-stem separation model from sigsep's Open-Unmix (<https://github.com/sigsep/open-unmix-pytorch>, Stöter, Uhlich, Liutkus et al.). **Both the code and the umxhq pretrained weights are MIT-licensed** (weights published on Zenodo 3370489: <https://zenodo.org/records/3370489>). This repository redistributes fp16-stored ONNX conversions of the original PyTorch weights (fixed 431 frames, n_fft=4096, hop=1024, 44.1 kHz stereo, fp32 compute, mixture-phase reconstruction); the training dataset MUSDB18-HQ is intended mainly for educational and research use — check its terms before commercial reuse.
 - **ONNX Runtime 1.32.0** (`com.microsoft.onnxruntime:onnxruntime-android`) — Microsoft on-device inference engine, MIT License.
 - **jump3r 1.0.5** — Java port of the LAME MP3 encoder by de.sciss (<https://git.iem.at/sciss/jump3r>), **LGPL 2.1**; stored as Base64 text at `android/app/bundled_assets/libs/jump3r-1.0.5.jar.b64` in the GitHub repository and decoded during the Gradle build; local source archives include the JAR directly.
