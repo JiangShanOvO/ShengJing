@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import '../controller.dart';
 import '../lab_controller.dart';
@@ -124,7 +124,7 @@ class _LibraryPickerSheetState extends State<_LibraryPickerSheet> {
                     ],
                   ),
                 ),
-                IconButton(onPressed: () => Navigator.of(context).pop(), icon: Icon(Icons.close_rounded, color: AppColors.muted), tooltip: '关闭'),
+                IconButton(onPressed: () => Navigator.of(context).pop(), icon: Icon(Icons.close_rounded, color: AppColors.muted), tooltip: tr('关闭')),
               ],
             ),
             const SizedBox(height: 8),

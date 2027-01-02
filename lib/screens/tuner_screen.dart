@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import '../bridge.dart';
 import '../live_models.dart';

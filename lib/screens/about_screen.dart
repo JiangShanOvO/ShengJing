@@ -1,9 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import '../about_info.dart';
+import '../i18n.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
@@ -77,17 +78,17 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
     if (cur == src) return;
     final st = _u['state']?.toString() ?? 'idle';
     if (st == 'checking' || st == 'downloading') {
-      _snack('正在更新，请稍候再切换更新源');
+      _snack(tr('正在更新，请稍候再切换更新源'));
       return;
     }
     try {
       final r = await _upd.invokeMethod<Map>('setSource', <String, dynamic>{'source': src});
       if (r != null && r['ok'] != true) {
-        _snack(r['error']?.toString() ?? '切换更新源失败');
+        _snack(r['error']?.toString() ?? tr('切换更新源失败'));
         return;
       }
     } catch (_) {
-      _snack('切换更新源失败');
+      _snack(tr('切换更新源失败'));
       return;
     }
     if (!mounted) return;
@@ -109,7 +110,7 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
     try {
       final r = await _upd.invokeMethod<Map>('download');
       if (r != null && r['ok'] != true) {
-        _snack(r['error']?.toString() ?? '无法开始下载');
+        _snack(r['error']?.toString() ?? tr('无法开始下载'));
         await _refresh();
         return;
       }
@@ -130,16 +131,16 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
     try {
       final r = await _upd.invokeMethod<Map>('install');
       if (r == null || r['ok'] != true) {
-        _snack(r?['error']?.toString() ?? '无法调起系统安装');
+        _snack(r?['error']?.toString() ?? tr('无法调起系统安装'));
         return;
       }
       if (r['needPermission'] == true) {
-        _snack('请先允许“安装未知应用”，返回后再点一次安装');
+        _snack(tr('请先允许“安装未知应用”，返回后再点一次安装'));
       } else {
-        _snack('已打开系统安装界面，按提示完成安装');
+        _snack(tr('已打开系统安装界面，按提示完成安装'));
       }
     } catch (_) {
-      _snack('无法调起系统安装');
+      _snack(tr('无法调起系统安装'));
     }
   }
 
@@ -162,7 +163,7 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('未能打开链接，已复制到剪贴板：$url', maxLines: 3, overflow: TextOverflow.ellipsis),
+        content: Text(tr('未能打开链接，已复制到剪贴板：$url', en: 'Could not open link; copied to clipboard: $url'), maxLines: 3, overflow: TextOverflow.ellipsis),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -175,7 +176,7 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$label 已复制'),
+        content: Text(tr('$label 已复制', en: '$label copied')),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(milliseconds: 1400),
       ),
@@ -204,7 +205,7 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
           children: [
             SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.blue600)),
             const SizedBox(width: 8),
-            Text('正在检查 $srcName 最新版本…', style: TextStyle(fontSize: 11.4, color: AppColors.inkSoft)),
+            Text(tr('正在检查 $srcName 最新版本…', en: 'Checking $srcName for the latest version…'), style: TextStyle(fontSize: 11.4, color: AppColors.inkSoft)),
           ],
         ),
       );
@@ -216,7 +217,10 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
           children: [
             Icon(Icons.verified_rounded, size: 15, color: AppColors.blue600),
             const SizedBox(width: 6),
-            Expanded(child: Text('已是最新版本 v${_u['currentVersion'] ?? AboutInfo.version}', style: TextStyle(fontSize: 11.4, fontWeight: FontWeight.w600, color: AppColors.inkSoft))),
+            Expanded(child: Text(tr(
+              '已是最新版本 v${_u['currentVersion'] ?? AboutInfo.version}',
+              en: 'Up to date · v${_u['currentVersion'] ?? AboutInfo.version}',
+            ), style: TextStyle(fontSize: 11.4, fontWeight: FontWeight.w600, color: AppColors.inkSoft))),
           ],
         ),
       );
@@ -238,7 +242,7 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('发现新版本 v$latest', style: TextStyle(fontSize: 12.4, fontWeight: FontWeight.w800, color: AppColors.blue800)),
+                Text(tr('发现新版本 v$latest', en: 'New version v$latest available'), style: TextStyle(fontSize: 12.4, fontWeight: FontWeight.w800, color: AppColors.blue800)),
                 if (notes.isNotEmpty) ...[
                   const SizedBox(height: 5),
                   Text(
@@ -248,7 +252,10 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
                 ],
                 const SizedBox(height: 5),
                 Text(
-                  size > 0 ? '来源 $srcName · 安装包 ${_mb(size)}' : '来源 $srcName',
+                  tr(
+                    size > 0 ? '来源 $srcName · 安装包 ${_mb(size)}' : '来源 $srcName',
+                    en: size > 0 ? 'Source: $srcName · Package ${_mb(size)}' : 'Source: $srcName',
+                  ),
                   style: TextStyle(fontSize: 10.4, color: AppColors.muted),
                 ),
               ],
@@ -259,7 +266,7 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
             width: double.infinity,
             child: _UpdateButton(
               icon: Icons.download_rounded,
-              label: '下载更新 v$latest',
+              label: tr('下载更新 v$latest', en: 'Download Update v$latest'),
               highlight: true,
               onTap: _download,
             ),
@@ -287,7 +294,14 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
             children: [
               Expanded(
                 child: Text(
-                  size > 0 ? '正在从 $srcName 下载 v$latest · $pct% · ${_mb(got)} / ${_mb(size)}' : '正在从 $srcName 下载 v$latest · ${_mb(got)}',
+                  tr(
+                    size > 0
+                        ? '正在从 $srcName 下载 v$latest · $pct% · ${_mb(got)} / ${_mb(size)}'
+                        : '正在从 $srcName 下载 v$latest · ${_mb(got)}',
+                    en: size > 0
+                        ? 'Downloading v$latest from $srcName · $pct% · ${_mb(got)} / ${_mb(size)}'
+                        : 'Downloading v$latest from $srcName · ${_mb(got)}',
+                  ),
                   style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.inkSoft),
                 ),
               ),
@@ -298,7 +312,7 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                child: Text('取消', style: TextStyle(fontSize: 11.2, fontWeight: FontWeight.w700, color: AppColors.blue700)),
+                child: Text(tr('取消'), style: TextStyle(fontSize: 11.2, fontWeight: FontWeight.w700, color: AppColors.blue700)),
               ),
             ],
           ),
@@ -324,7 +338,10 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
-                    latest.isEmpty ? '新版本安装包已下载' : '新版本 v$latest 安装包已下载（${_mb(size) != '0 MB' ? _mb(size) : _mb(got)}）',
+                    tr(
+                      latest.isEmpty ? '新版本安装包已下载' : '新版本 v$latest 安装包已下载（${_mb(size) != '0 MB' ? _mb(size) : _mb(got)}）',
+                      en: latest.isEmpty ? 'New version package downloaded' : 'New version v$latest downloaded (${_mb(size) != '0 MB' ? _mb(size) : _mb(got)})',
+                    ),
                     style: TextStyle(fontSize: 11.6, fontWeight: FontWeight.w700, color: AppColors.blue800, height: 1.35),
                   ),
                 ),
@@ -336,7 +353,7 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
             width: double.infinity,
             child: _UpdateButton(
               icon: Icons.install_mobile_rounded,
-              label: latest.isEmpty ? '安装' : '安装 v$latest',
+              label: latest.isEmpty ? tr('安装') : tr('安装 v$latest', en: 'Install v$latest'),
               highlight: true,
               onTap: _install,
             ),
@@ -354,7 +371,7 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                err.isEmpty ? '检查更新失败，请稍后再试' : '检查更新失败：$err',
+                err.isEmpty ? tr('检查更新失败，请稍后再试') : tr('检查更新失败：$err', en: 'Update check failed: $err'),
                 style: TextStyle(fontSize: 11.4, color: AppColors.inkSoft, height: 1.4),
               ),
             ),
@@ -375,8 +392,9 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
     final srcName = src == 'gitee' ? 'Gitee' : 'GitHub';
     final updating = st == 'checking' || st == 'downloading';
     return AnimatedBuilder(
-      animation: theme,
+      animation: Listenable.merge(<Listenable>[theme, AppLanguageController.instance]),
       builder: (context, _) {
+        final en = AppLanguageController.instance.isEnglish;
         return Scaffold(
           backgroundColor: AppColors.canvasTop,
           appBar: AppBar(
@@ -386,9 +404,9 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
             leading: IconButton(
               icon: Icon(Icons.arrow_back_rounded, color: AppColors.ink),
               onPressed: () => Navigator.of(context).pop(),
-              tooltip: '返回',
+              tooltip: tr('返回'),
             ),
-            title: Text('关于声镜', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink)),
+            title: Text(tr('关于声镜'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink)),
           ),
           body: Container(
             decoration: BoxDecoration(gradient: AppColors.canvasGradient),
@@ -402,7 +420,7 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
                   const SizedBox(height: 14),
                   _SectionCard(
                     icon: Icons.system_update_rounded,
-                    title: '版本与更新',
+                    title: tr('版本与更新'),
                     subtitle: 'Version & Update',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -413,16 +431,16 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('当前版本 v$curVer', style: TextStyle(fontSize: 13.4, fontWeight: FontWeight.w800, color: AppColors.ink)),
+                                  Text(tr('当前版本 v$curVer', en: 'Current version v$curVer'), style: TextStyle(fontSize: 13.4, fontWeight: FontWeight.w800, color: AppColors.ink)),
                                   const SizedBox(height: 2),
-                                  Text('不自动更新；点击右侧按钮检查 $srcName 最新版本', style: TextStyle(fontSize: 10.6, color: AppColors.muted, height: 1.35)),
+                                  Text(tr('不自动更新；点击右侧按钮检查 $srcName 最新版本', en: 'No automatic updates; tap the button to check the latest version on $srcName'), style: TextStyle(fontSize: 10.6, color: AppColors.muted, height: 1.35)),
                                 ],
                               ),
                             ),
                             const SizedBox(width: 8),
                             _UpdateButton(
                               icon: Icons.refresh_rounded,
-                              label: st == 'checking' ? '检查中…' : '检查更新',
+                              label: st == 'checking' ? tr('检查中…') : tr('检查更新'),
                               highlight: false,
                               onTap: _check,
                             ),
@@ -431,7 +449,7 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
                         const SizedBox(height: 10),
                         Row(
                           children: [
-                            Text('更新源', style: TextStyle(fontSize: 11.2, fontWeight: FontWeight.w700, color: AppColors.inkSoft)),
+                            Text(tr('更新源'), style: TextStyle(fontSize: 11.2, fontWeight: FontWeight.w700, color: AppColors.inkSoft)),
                             const SizedBox(width: 8),
                             Expanded(
                               child: _UpdateSourceSwitch(
@@ -449,7 +467,7 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
                   const SizedBox(height: 12),
                   _SectionCard(
                     icon: Icons.person_rounded,
-                    title: '作者',
+                    title: tr('作者'),
                     subtitle: 'Author',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -482,8 +500,8 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
                             ),
                             _MiniAction(
                               icon: Icons.copy_rounded,
-                              tooltip: '复制署名',
-                              onTap: () => _copy(context, AboutInfo.copyrightLine, '版权署名'),
+                              tooltip: tr('复制署名'),
+                              onTap: () => _copy(context, AboutInfo.copyrightLine, tr('版权署名', en: 'Copyright credit')),
                             ),
                           ],
                         ),
@@ -507,7 +525,7 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
                   const SizedBox(height: 12),
                   _SectionCard(
                     icon: Icons.code_rounded,
-                    title: '开源仓库',
+                    title: tr('开源仓库'),
                     subtitle: 'Open Source Repository',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -542,7 +560,7 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
                           ),
                         ),
                         const SizedBox(height: 10),
-                        for (final line in AboutInfo.repoHighlights)
+                        for (final line in (en ? AboutInfo.repoHighlightsEn : AboutInfo.repoHighlights))
                           Padding(
                             padding: const EdgeInsets.only(bottom: 5),
                             child: Row(
@@ -564,19 +582,19 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
                           children: [
                             _ActionChipButton(
                               icon: Icons.open_in_new_rounded,
-                              label: '打开 GitHub 仓库',
+                              label: tr('打开 GitHub 仓库'),
                               primary: true,
                               onTap: () => _openUrl(context, AboutInfo.repoUrl),
                             ),
                             _ActionChipButton(
                               icon: Icons.public_rounded,
-                              label: '打开 Gitee 仓库',
+                              label: tr('打开 Gitee 仓库'),
                               onTap: () => _openUrl(context, AboutInfo.giteeRepoUrl),
                             ),
                             _ActionChipButton(
                               icon: Icons.copy_rounded,
-                              label: '复制仓库链接',
-                              onTap: () => _copy(context, AboutInfo.repoUrl, '仓库链接'),
+                              label: tr('复制仓库链接'),
+                              onTap: () => _copy(context, AboutInfo.repoUrl, tr('仓库链接', en: 'Repository link')),
                             ),
                           ],
                         ),
@@ -586,7 +604,7 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
                   const SizedBox(height: 12),
                   _SectionCard(
                     icon: Icons.balance_rounded,
-                    title: '开源协议',
+                    title: tr('开源协议'),
                     subtitle: 'Open Source License',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -615,7 +633,7 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          '本项目采用 Apache License 2.0 开源：允许个人与商业使用、修改和分发，包含明确的专利授权条款；再分发时请保留 LICENSE、NOTICE 与版权声明，并在修改过的文件中注明变更。',
+                          tr('本项目采用 Apache License 2.0 开源：允许个人与商业使用、修改和分发，包含明确的专利授权条款；再分发时请保留 LICENSE、NOTICE 与版权声明，并在修改过的文件中注明变更。'),
                           style: TextStyle(fontSize: 11.6, color: AppColors.inkSoft, height: 1.5),
                         ),
                         const SizedBox(height: 10),
@@ -624,7 +642,7 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
                             Expanded(
                               child: _ActionChipButton(
                                 icon: Icons.description_outlined,
-                                label: '查看 LICENSE',
+                                label: tr('查看 LICENSE'),
                                 primary: true,
                                 onTap: () => _openUrl(context, AboutInfo.repoLicenseUrl),
                               ),
@@ -633,7 +651,7 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
                             Expanded(
                               child: _ActionChipButton(
                                 icon: Icons.public_rounded,
-                                label: 'Apache 2.0 全文',
+                                label: tr('Apache 2.0 全文'),
                                 onTap: () => _openUrl(context, AboutInfo.licenseUrl),
                               ),
                             ),
@@ -645,45 +663,49 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
                   const SizedBox(height: 12),
                   _SectionCard(
                     icon: Icons.auto_awesome_rounded,
-                    title: 'AI 协助声明',
+                    title: tr('AI 协助声明'),
                     subtitle: 'AI Assistance',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(AboutInfo.aiStatementShort, style: TextStyle(fontSize: 11.6, color: AppColors.inkSoft, height: 1.5)),
-                        const SizedBox(height: 8),
-                        Text(AboutInfo.aiStatementShortEn, style: TextStyle(fontSize: 10.6, color: AppColors.muted, height: 1.45, fontStyle: FontStyle.italic)),
+                        Text(en ? AboutInfo.aiStatementShortEn : AboutInfo.aiStatementShort, style: TextStyle(fontSize: 11.6, color: AppColors.inkSoft, height: 1.5)),
+                        if (!en) ...[
+                          const SizedBox(height: 8),
+                          Text(AboutInfo.aiStatementShortEn, style: TextStyle(fontSize: 10.6, color: AppColors.muted, height: 1.45, fontStyle: FontStyle.italic)),
+                        ],
                       ],
                     ),
                   ),
                   const SizedBox(height: 12),
                   _SectionCard(
                     icon: Icons.lock_rounded,
-                    title: '隐私与离线',
+                    title: tr('隐私与离线'),
                     subtitle: 'Privacy & Offline',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(AboutInfo.privacyText, style: TextStyle(fontSize: 11.6, color: AppColors.inkSoft, height: 1.5)),
-                        const SizedBox(height: 8),
-                        Text(AboutInfo.privacyTextEn, style: TextStyle(fontSize: 10.6, color: AppColors.muted, height: 1.45, fontStyle: FontStyle.italic)),
+                        Text(en ? AboutInfo.privacyTextEn : AboutInfo.privacyText, style: TextStyle(fontSize: 11.6, color: AppColors.inkSoft, height: 1.5)),
+                        if (!en) ...[
+                          const SizedBox(height: 8),
+                          Text(AboutInfo.privacyTextEn, style: TextStyle(fontSize: 10.6, color: AppColors.muted, height: 1.45, fontStyle: FontStyle.italic)),
+                        ],
                       ],
                     ),
                   ),
                   const SizedBox(height: 12),
                   _SectionCard(
                     icon: Icons.inventory_2_rounded,
-                    title: '第三方组件',
+                    title: tr('第三方组件'),
                     subtitle: 'Third-Party Components',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        for (var i = 0; i < AboutInfo.thirdPartyComponents.length; i++) ...[
+                        for (var i = 0; i < (en ? AboutInfo.thirdPartyComponentsEn : AboutInfo.thirdPartyComponents).length; i++) ...[
                           _ThirdPartyRow(
-                            name: AboutInfo.thirdPartyComponents[i]['name']!,
-                            desc: AboutInfo.thirdPartyComponents[i]['desc']!,
+                            name: (en ? AboutInfo.thirdPartyComponentsEn : AboutInfo.thirdPartyComponents)[i]['name']!,
+                            desc: (en ? AboutInfo.thirdPartyComponentsEn : AboutInfo.thirdPartyComponents)[i]['desc']!,
                           ),
-                          if (i < AboutInfo.thirdPartyComponents.length - 1) const SizedBox(height: 8),
+                          if (i < (en ? AboutInfo.thirdPartyComponentsEn : AboutInfo.thirdPartyComponents).length - 1) const SizedBox(height: 8),
                         ],
                       ],
                     ),
@@ -692,7 +714,7 @@ class _AboutScreenState extends State<AboutScreen> with WidgetsBindingObserver {
                   Center(
                     child: Column(
                       children: [
-                        Text('声镜 · ShengJing  ${AboutInfo.version}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.muted)),
+                        Text(en ? 'VoiceMirror ${AboutInfo.version}' : '${AboutInfo.appName} · ${AboutInfo.appNameEn}  ${AboutInfo.version}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.muted)),
                         const SizedBox(height: 3),
                         Text('Built with Flutter · On-device DSP', style: TextStyle(fontSize: 9.8, fontWeight: FontWeight.w600, color: AppColors.mutedLight, letterSpacing: 0.3)),
                       ],
@@ -750,9 +772,14 @@ class _HeroCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(AboutInfo.appName, style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: Colors.white, height: 1.1, letterSpacing: 1.2)),
+                          Text(tr('声镜'), style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: Colors.white, height: 1.1, letterSpacing: 1.2)),
                           const SizedBox(height: 3),
-                          Text('${AboutInfo.appNameEn} · ${AboutInfo.tagline}', style: TextStyle(fontSize: 10.4, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.86), letterSpacing: 0.3)),
+                          Text(
+                            AppLanguageController.instance.isEnglish
+                                ? AboutInfo.taglineEn
+                                : '${AboutInfo.appNameEn} · ${AboutInfo.tagline}',
+                            style: TextStyle(fontSize: 10.4, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.86), letterSpacing: 0.3),
+                          ),
                         ],
                       ),
                     ),
@@ -764,16 +791,18 @@ class _HeroCard extends StatelessWidget {
                   runSpacing: 7,
                   children: [
                     _HeroPill(icon: Icons.tag_rounded, label: 'v${AboutInfo.version}'),
-                    _HeroPill(icon: Icons.wifi_off_rounded, label: '离线 · 不上传'),
+                    _HeroPill(icon: Icons.wifi_off_rounded, label: tr('离线 · 不上传')),
                     _HeroPill(icon: Icons.balance_rounded, label: 'Apache 2.0'),
                     _HeroPill(icon: Icons.android_rounded, label: 'Android 8.0+'),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  AboutInfo.taglineEn,
-                  style: TextStyle(fontSize: 10.4, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.78), height: 1.35),
-                ),
+                if (!AppLanguageController.instance.isEnglish) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    AboutInfo.taglineEn,
+                    style: TextStyle(fontSize: 10.4, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.78), height: 1.35),
+                  ),
+                ],
               ],
             ),
           ),
@@ -843,8 +872,10 @@ class _SectionCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.ink, height: 1.2)),
-                    const SizedBox(height: 1),
-                    Text(subtitle, style: TextStyle(fontSize: 9.8, fontWeight: FontWeight.w600, color: AppColors.mutedLight, letterSpacing: 0.2)),
+                    if (!AppLanguageController.instance.isEnglish) ...[
+                      const SizedBox(height: 1),
+                      Text(subtitle, style: TextStyle(fontSize: 9.8, fontWeight: FontWeight.w600, color: AppColors.mutedLight, letterSpacing: 0.2)),
+                    ],
                   ],
                 ),
               ),

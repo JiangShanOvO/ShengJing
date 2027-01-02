@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import '../error_text.dart';
 import '../composer_engine.dart';
@@ -1297,7 +1297,7 @@ class _CustomBarsDialogState extends State<_CustomBarsDialog> {
           onSubmitted: (_) => _submit(),
           decoration: InputDecoration(
             labelText: '小节数（1–${widget.limit}）',
-            hintText: '例如 24',
+            hintText: tr('例如 24'),
             errorText: _err,
             border: const OutlineInputBorder(),
             isDense: true,

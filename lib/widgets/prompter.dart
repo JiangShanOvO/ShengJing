@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/scheduler.dart' show Ticker;
 
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import '../controller.dart';
 import '../theme.dart';
@@ -114,8 +114,8 @@ class _PrompterSetupSheetState extends State<_PrompterSetupSheet> {
                       minLines: 5,
                       maxLines: 9,
                       style: TextStyle(fontSize: 14.5, height: 1.5, color: AppColors.ink),
-                      decoration: const InputDecoration(
-                        hintText: '在这里提前输入要念的稿子、台词或提示词…',
+                      decoration: InputDecoration(
+                        hintText: tr('在这里提前输入要念的稿子、台词或提示词…'),
                       ),
                     ),
                     const SizedBox(height: 16),

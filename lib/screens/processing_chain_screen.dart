@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import '../controller.dart';
 import '../recording_processing.dart';
@@ -791,7 +791,7 @@ class _EnvProbeSheetState extends State<_EnvProbeSheet> {
                   IconButton(
                     onPressed: () => Navigator.of(context).maybePop(),
                     icon: const Icon(Icons.close_rounded),
-                    tooltip: '关闭',
+                    tooltip: tr('关闭'),
                   ),
                 ],
               ),

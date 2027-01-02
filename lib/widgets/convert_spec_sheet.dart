@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import '../models.dart';
 import '../theme.dart';
@@ -155,7 +155,7 @@ class _ConvertSpecSheetState extends State<_ConvertSpecSheet> {
                     ],
                   ),
                 ),
-                IconButton(onPressed: () => Navigator.of(context).pop(), icon: Icon(Icons.close_rounded, color: AppColors.muted), tooltip: '关闭'),
+                IconButton(onPressed: () => Navigator.of(context).pop(), icon: Icon(Icons.close_rounded, color: AppColors.muted), tooltip: tr('关闭')),
               ],
             ),
             SizedBox(height: 4),

@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import '../models.dart';
 import '../studio_models.dart';
@@ -158,7 +158,7 @@ class _ExportSheetState extends State<_ExportSheet> {
                   ),
                 ),
                 if (_result == null)
-                  IconButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), icon: Icon(Icons.close_rounded, color: AppColors.muted), tooltip: '关闭')
+                  IconButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), icon: Icon(Icons.close_rounded, color: AppColors.muted), tooltip: tr('关闭'))
                 else
                   SizedBox(width: 30),
               ],
@@ -456,7 +456,7 @@ class _EffectSheetState extends State<_EffectSheet> {
           controller: nameCtrl,
           autofocus: true,
           maxLength: 20,
-          decoration: const InputDecoration(hintText: '例如：我的口播人声', counterText: ''),
+          decoration: InputDecoration(hintText: tr('例如：我的口播人声'), counterText: ''),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
@@ -547,7 +547,7 @@ class _EffectSheetState extends State<_EffectSheet> {
                     ],
                   ),
                 ),
-                IconButton(onPressed: () => Navigator.of(context).pop(), icon: Icon(Icons.close_rounded, color: AppColors.muted), tooltip: '关闭'),
+                IconButton(onPressed: () => Navigator.of(context).pop(), icon: Icon(Icons.close_rounded, color: AppColors.muted), tooltip: tr('关闭')),
               ],
             ),
             const SizedBox(height: 8),
@@ -700,7 +700,7 @@ class _EffectSheetState extends State<_EffectSheet> {
                 if (custom)
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    tooltip: '删除自定义预设',
+                    tooltip: tr('删除自定义预设'),
                     onPressed: () => _deletePreset(id),
                     icon: Icon(Icons.delete_outline_rounded, size: 18, color: AppColors.muted),
                   )

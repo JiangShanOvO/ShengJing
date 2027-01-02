@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 import '../error_text.dart';
 import '../widgets/common.dart';
 
@@ -1826,9 +1826,9 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
                   actions: [
                     if (_busy || _previewBusy)
                       Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: StudioColors.violet))),
-                    StudioIcon(icon: Icons.undo_rounded, tooltip: '撤销', onTap: _busy ? null : _undo),
-                    StudioIcon(icon: Icons.redo_rounded, tooltip: '重做', onTap: _busy ? null : _redo),
-                    StudioIcon(icon: Icons.ios_share_rounded, tooltip: '导出', onTap: _busy ? null : _openExportSheet),
+                    StudioIcon(icon: Icons.undo_rounded, tooltip: tr('撤销'), onTap: _busy ? null : _undo),
+                    StudioIcon(icon: Icons.redo_rounded, tooltip: tr('重做'), onTap: _busy ? null : _redo),
+                    StudioIcon(icon: Icons.ios_share_rounded, tooltip: tr('导出'), onTap: _busy ? null : _openExportSheet),
                   ],
                 ),
           body: landscape
@@ -1863,7 +1863,7 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       decoration: BoxDecoration(color: StudioColors.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: StudioColors.line)),
       child: Row(children: [
-        StudioIcon(icon: Icons.arrow_back_ios_new_rounded, compact: true, size: 15, tooltip: '返回', onTap: () => Navigator.of(context).pop()),
+        StudioIcon(icon: Icons.arrow_back_ios_new_rounded, compact: true, size: 15, tooltip: tr('返回'), onTap: () => Navigator.of(context).pop()),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 150),
           child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: StudioColors.ink)),
@@ -1886,17 +1886,17 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
           tooltip: _playing ? '暂停' : (_paused ? '继续' : '播放混音'),
           onTap: _busy ? null : _togglePlay,
         ),
-        StudioIcon(icon: Icons.stop_rounded, compact: true, size: 19, tooltip: '停止', onTap: _playing || _paused ? _stopPlayback : null),
-        StudioIcon(icon: Icons.repeat_rounded, compact: true, size: 17, active: _loop, tooltip: '循环试听整段混音', onTap: _busy ? null : _toggleLoop),
-        StudioIcon(icon: Icons.skip_previous_rounded, compact: true, size: 17, tooltip: '回到开头', onTap: () => _seekTo(0)),
+        StudioIcon(icon: Icons.stop_rounded, compact: true, size: 19, tooltip: tr('停止'), onTap: _playing || _paused ? _stopPlayback : null),
+        StudioIcon(icon: Icons.repeat_rounded, compact: true, size: 17, active: _loop, tooltip: tr('循环试听整段混音'), onTap: _busy ? null : _toggleLoop),
+        StudioIcon(icon: Icons.skip_previous_rounded, compact: true, size: 17, tooltip: tr('回到开头'), onTap: () => _seekTo(0)),
         if (_busy || _previewBusy)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 5),
             child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: StudioColors.violet)),
           ),
-        StudioIcon(icon: Icons.undo_rounded, compact: true, size: 18, tooltip: '撤销', onTap: _busy ? null : _undo),
-        StudioIcon(icon: Icons.redo_rounded, compact: true, size: 18, tooltip: '重做', onTap: _busy ? null : _redo),
-        StudioIcon(icon: Icons.ios_share_rounded, compact: true, size: 18, tooltip: '导出', onTap: _busy ? null : _openExportSheet),
+        StudioIcon(icon: Icons.undo_rounded, compact: true, size: 18, tooltip: tr('撤销'), onTap: _busy ? null : _undo),
+        StudioIcon(icon: Icons.redo_rounded, compact: true, size: 18, tooltip: tr('重做'), onTap: _busy ? null : _redo),
+        StudioIcon(icon: Icons.ios_share_rounded, compact: true, size: 18, tooltip: tr('导出'), onTap: _busy ? null : _openExportSheet),
       ]),
     );
   }
@@ -2026,8 +2026,8 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
           tooltip: _playing ? '暂停' : (_paused ? '继续' : '播放混音'),
           onTap: _busy ? null : _togglePlay,
         ),
-        StudioIcon(icon: Icons.stop_rounded, tooltip: '停止', onTap: _playing || _paused ? _stopPlayback : null),
-        StudioIcon(icon: Icons.skip_previous_rounded, tooltip: '回到开头', onTap: () => _seekTo(0)),
+        StudioIcon(icon: Icons.stop_rounded, tooltip: tr('停止'), onTap: _playing || _paused ? _stopPlayback : null),
+        StudioIcon(icon: Icons.skip_previous_rounded, tooltip: tr('回到开头'), onTap: () => _seekTo(0)),
         StudioIcon(icon: Icons.repeat_rounded, tooltip: _loop ? '循环试听：开（整段混音）' : '循环试听：关', active: _loop, size: 19, onTap: _busy ? null : _toggleLoop),
       ]),
     );
@@ -2132,9 +2132,9 @@ class _MultiTrackEditorScreenState extends State<MultiTrackEditorScreen> {
         tooltip: _autoFollow ? '自动跟随播放：开（播放时翻页跟随）' : '自动跟随播放：关',
         onTap: () => _c.refresh(() => _autoFollow = !_autoFollow),
       ),
-      StudioIcon(icon: Icons.zoom_out_rounded, compact: compact, size: 18, tooltip: '缩小', onTap: () => _zoomBy(0.72)),
-      StudioIcon(icon: Icons.zoom_in_rounded, compact: compact, size: 18, tooltip: '放大', onTap: () => _zoomBy(1.38)),
-      StudioIcon(icon: Icons.fit_screen_rounded, compact: compact, size: 18, tooltip: '适配全览', onTap: _fitView),
+      StudioIcon(icon: Icons.zoom_out_rounded, compact: compact, size: 18, tooltip: tr('缩小'), onTap: () => _zoomBy(0.72)),
+      StudioIcon(icon: Icons.zoom_in_rounded, compact: compact, size: 18, tooltip: tr('放大'), onTap: () => _zoomBy(1.38)),
+      StudioIcon(icon: Icons.fit_screen_rounded, compact: compact, size: 18, tooltip: tr('适配全览'), onTap: _fitView),
     ];
     if (compact) {
       return Padding(
@@ -3280,7 +3280,7 @@ class _MultiPainter extends CustomPainter {
 
 void _mtText(Canvas canvas, String s, Offset at, double size, Color color, {bool bold = false}) {
   final tp = TextPainter(
-    text: TextSpan(text: s, style: TextStyle(fontSize: size, color: color, fontWeight: bold ? FontWeight.w700 : FontWeight.w400, fontFeatures: const [FontFeature.tabularFigures()])),
+    text: TextSpan(text: tr(s), style: TextStyle(fontSize: size, color: color, fontWeight: bold ? FontWeight.w700 : FontWeight.w400, fontFeatures: const [FontFeature.tabularFigures()])),
     textDirection: TextDirection.ltr,
     maxLines: 1,
   )..layout();

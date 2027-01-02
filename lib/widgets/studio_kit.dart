@@ -1,6 +1,6 @@
 import 'dart:ui' show FontFeature;
 
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 import '../error_text.dart';
 
 import '../models.dart';
@@ -160,7 +160,7 @@ class StudioIcon extends StatelessWidget {
       child: Icon(icon, size: size, color: color ?? (active ? StudioColors.cyan : StudioColors.soft)),
     );
     final t = onTap == null ? w : InkWell(borderRadius: BorderRadius.circular(compact ? 10 : 12), onTap: onTap, child: w);
-    return tooltip == null ? t : Tooltip(message: tooltip!, child: t);
+    return tooltip == null ? t : Tooltip(message: tr(tooltip!), child: t);
   }
 }
 
@@ -407,7 +407,7 @@ Future<String?> showRenameDialog(BuildContext context, String initial, {String t
         autofocus: true,
         maxLength: 40,
         style: TextStyle(color: StudioColors.ink),
-        decoration: InputDecoration(hintText: '输入新名称'),
+        decoration: InputDecoration(hintText: tr('输入新名称')),
         onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
       ),
       actions: [
@@ -1163,7 +1163,7 @@ class _StudioProjectLibraryState extends State<StudioProjectLibrary> {
               ),
               const SizedBox(width: 2),
               IconButton(
-                tooltip: '导出 / 重命名 / 删除',
+                tooltip: tr('导出 / 重命名 / 删除'),
                 visualDensity: VisualDensity.compact,
                 constraints: const BoxConstraints.tightFor(width: 32, height: 32),
                 padding: EdgeInsets.zero,

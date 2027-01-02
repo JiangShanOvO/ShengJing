@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import '../bridge.dart';
 import '../error_text.dart';
@@ -1314,31 +1314,31 @@ class _TranscriberScreenState extends State<TranscriberScreen> {
                       const Spacer(),
                       IconButton(
                         visualDensity: VisualDensity.compact,
-                        tooltip: '音高 -1',
+                        tooltip: tr('音高 -1'),
                         onPressed: () => _toolbarOp((n) => n.pitch = (n.pitch - 1).clamp(21, 108)),
                         icon: Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: AppColors.blue800),
                       ),
                       IconButton(
                         visualDensity: VisualDensity.compact,
-                        tooltip: '音高 +1',
+                        tooltip: tr('音高 +1'),
                         onPressed: () => _toolbarOp((n) => n.pitch = (n.pitch + 1).clamp(21, 108)),
                         icon: Icon(Icons.keyboard_arrow_up_rounded, size: 20, color: AppColors.blue800),
                       ),
                       IconButton(
                         visualDensity: VisualDensity.compact,
-                        tooltip: '缩短',
+                        tooltip: tr('缩短'),
                         onPressed: () => _toolbarOp((n) => n.dur = math.max(0.25, n.dur - 0.25)),
                         icon: Icon(Icons.remove_rounded, size: 18, color: AppColors.blue800),
                       ),
                       IconButton(
                         visualDensity: VisualDensity.compact,
-                        tooltip: '拉长',
+                        tooltip: tr('拉长'),
                         onPressed: () => _toolbarOp((n) => n.dur = math.min(64.0, n.dur + 0.25)),
                         icon: Icon(Icons.add_rounded, size: 18, color: AppColors.blue800),
                       ),
                       IconButton(
                         visualDensity: VisualDensity.compact,
-                        tooltip: '删除',
+                        tooltip: tr('删除'),
                         onPressed: _deleteSel,
                         icon: Icon(Icons.delete_outline_rounded, size: 19, color: AppColors.orangeDeep),
                       ),

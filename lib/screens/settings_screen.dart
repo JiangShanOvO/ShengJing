@@ -1,6 +1,7 @@
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import '../about_info.dart';
+import '../i18n.dart';
 import '../theme.dart';
 import 'about_screen.dart';
 
@@ -11,8 +12,9 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = AppThemeController.instance;
+    final lang = AppLanguageController.instance;
     return AnimatedBuilder(
-      animation: theme,
+      animation: Listenable.merge(<Listenable>[theme, lang]),
       builder: (context, _) {
         final p = theme.palette;
         return Scaffold(
@@ -24,9 +26,9 @@ class SettingsScreen extends StatelessWidget {
             leading: IconButton(
               icon: Icon(Icons.arrow_back_rounded, color: AppColors.ink),
               onPressed: () => Navigator.of(context).pop(),
-              tooltip: '返回',
+              tooltip: tr('返回'),
             ),
-            title: Text('设置', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink)),
+            title: Text(tr('设置'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink)),
           ),
           body: Container(
             decoration: BoxDecoration(gradient: AppColors.canvasGradient),
@@ -36,6 +38,26 @@ class SettingsScreen extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 34),
                 physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                 children: [
+                  _sectionTitle('语言 / Language', '选择应用界面语言，立即生效并自动保存'),
+                  const SizedBox(height: 10),
+                  _ModeCard(
+                    key: const ValueKey('settings_lang_zh'),
+                    icon: Icons.translate_rounded,
+                    title: tr('简体中文'),
+                    desc: tr('中文界面 · 品牌名：声镜 / 哼作'),
+                    selected: lang.language == AppLanguage.zh,
+                    onTap: () => lang.setLanguage(AppLanguage.zh),
+                  ),
+                  const SizedBox(height: 9),
+                  _ModeCard(
+                    key: const ValueKey('settings_lang_en'),
+                    icon: Icons.language_rounded,
+                    title: tr('English'),
+                    desc: tr('English UI · VoiceMirror / HumCompose'),
+                    selected: lang.language == AppLanguage.en,
+                    onTap: () => lang.setLanguage(AppLanguage.en),
+                  ),
+                  const SizedBox(height: 18),
                   _sectionTitle('主题色系', '选择整套界面配色；录音键始终保持醒目的橙色。自定义可自选主色并自动派生整套色阶'),
                   const SizedBox(height: 10),
                   for (final spec in theme.specs) ...[
@@ -56,24 +78,24 @@ class SettingsScreen extends StatelessWidget {
                   const SizedBox(height: 10),
                   _ModeCard(
                     icon: Icons.light_mode_rounded,
-                    title: '浅色模式',
-                    desc: '明亮白底，适合日间与录音棚环境',
+                    title: tr('浅色模式'),
+                    desc: tr('明亮白底，适合日间与录音棚环境'),
                     selected: theme.mode == 'light',
                     onTap: () => theme.setMode('light'),
                   ),
                   const SizedBox(height: 9),
                   _ModeCard(
                     icon: Icons.dark_mode_rounded,
-                    title: '夜间模式',
-                    desc: '深色低亮度界面，减少暗光环境下的视觉疲劳',
+                    title: tr('夜间模式'),
+                    desc: tr('深色低亮度界面，减少暗光环境下的视觉疲劳'),
                     selected: theme.mode == 'dark',
                     onTap: () => theme.setMode('dark'),
                   ),
                   const SizedBox(height: 9),
                   _ModeCard(
                     icon: Icons.brightness_auto_rounded,
-                    title: '跟随系统',
-                    desc: '随手机系统深浅色自动切换',
+                    title: tr('跟随系统'),
+                    desc: tr('随手机系统深浅色自动切换'),
                     selected: theme.mode == 'system',
                     onTap: () => theme.setMode('system'),
                   ),
@@ -112,9 +134,9 @@ class SettingsScreen extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('关于声镜', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.ink, height: 1.2)),
+                                  Text(tr('关于声镜'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.ink, height: 1.2)),
                                   const SizedBox(height: 2),
-                                  Text('作者 · 仓库链接 · Apache 2.0 · AI 协助声明', style: TextStyle(fontSize: 10.3, color: AppColors.muted, height: 1.3)),
+                                  Text(tr('作者 · 仓库链接 · Apache 2.0 · AI 协助声明'), style: TextStyle(fontSize: 10.3, color: AppColors.muted, height: 1.3)),
                                 ],
                               ),
                             ),
@@ -135,7 +157,10 @@ class SettingsScreen extends StatelessWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          '设置自动保存。主题、夜间模式与图标选择立即生效；自定义主色会同步派生浅色与夜间两套配色。\n声镜 v${AboutInfo.version} · Apache License 2.0 · 本地离线处理，不上传音频。',
+                          tr(
+                            '设置自动保存。主题、夜间模式与图标选择立即生效；自定义主色会同步派生浅色与夜间两套配色。\n声镜 v${AboutInfo.version} · Apache License 2.0 · 本地离线处理，不上传音频。',
+                            en: 'Settings are saved automatically. Theme, appearance, and icon changes apply immediately; a custom seed derives both light and dark palettes.\nVoiceMirror v${AboutInfo.version} · Apache License 2.0 · Local offline processing; audio is never uploaded.',
+                          ),
                           style: TextStyle(fontSize: 11.5, color: AppColors.muted, height: 1.55),
                         ),
                       ),
@@ -152,9 +177,9 @@ class SettingsScreen extends StatelessWidget {
 
   Widget _sectionTitle(String title, String sub) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.ink)),
+      Text(tr(title), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.ink)),
       const SizedBox(height: 3),
-      Text(sub, style: TextStyle(fontSize: 11, color: AppColors.muted, height: 1.45)),
+      Text(tr(sub), style: TextStyle(fontSize: 11, color: AppColors.muted, height: 1.45)),
     ]);
   }
 
@@ -234,19 +259,19 @@ class _ThemeSpecCard extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  Text(spec.name, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.ink)),
+                  Flexible(child: Text(tr(spec.name), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.ink))),
                   if (spec.id == 'sky') ...[
                     const SizedBox(width: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(color: AppColors.orangeSoft, borderRadius: BorderRadius.circular(20)),
-                      child: Text('我的主题', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.orangeDeep)),
+                      child: Text(tr('我的主题'), style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.orangeDeep)),
                     ),
                   ],
                 ]),
                 const SizedBox(height: 3),
                 Text(
-                  isCustom ? (customSeed == null ? '点按自选主色，自动派生整套配色' : _hex(customSeed!) + ' · ${spec.desc}') : spec.desc,
+                  isCustom ? (customSeed == null ? tr('点按自选主色，自动派生整套配色') : _hex(customSeed!) + ' · ${tr(spec.desc)}') : tr(spec.desc),
                   style: TextStyle(fontSize: 10.8, color: AppColors.muted, height: 1.35),
                 ),
               ]),
@@ -254,7 +279,7 @@ class _ThemeSpecCard extends StatelessWidget {
             if (onEdit != null)
               IconButton(
                 key: const ValueKey('theme_custom_edit'),
-                tooltip: '自定义主色',
+                tooltip: tr('自定义主色'),
                 onPressed: onEdit,
                 icon: Icon(Icons.colorize_rounded, size: 18, color: AppColors.blue700),
               )
@@ -331,7 +356,7 @@ class _CustomColorSheetState extends State<_CustomColorSheet> {
             Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.sky200, borderRadius: BorderRadius.circular(100)))),
             const SizedBox(height: 14),
             Row(children: [
-              Text('自定义主题色', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.ink)),
+              Text(tr('自定义主题色'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.ink)),
               const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
@@ -340,7 +365,7 @@ class _CustomColorSheetState extends State<_CustomColorSheet> {
               ),
             ]),
             const SizedBox(height: 4),
-            Text('选择主色后，应用会用同一色相派生背景、正文、分隔线与夜间配色。', style: TextStyle(fontSize: 11, color: AppColors.muted, height: 1.4)),
+            Text(tr('选择主色后，应用会用同一色相派生背景、正文、分隔线与夜间配色。'), style: TextStyle(fontSize: 11, color: AppColors.muted, height: 1.4)),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
@@ -350,9 +375,9 @@ class _CustomColorSheetState extends State<_CustomColorSheet> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('主色预览', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: previewSpec.ink)),
+                    Text(tr('主色预览'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: previewSpec.ink)),
                     const SizedBox(height: 2),
-                    Text('正文与辅助文字会随主色保持可读对比度', style: TextStyle(fontSize: 10.5, color: previewSpec.muted)),
+                    Text(tr('正文与辅助文字会随主色保持可读对比度'), style: TextStyle(fontSize: 10.5, color: previewSpec.muted)),
                   ]),
                 ),
                 Container(
@@ -381,16 +406,16 @@ class _CustomColorSheetState extends State<_CustomColorSheet> {
                 ),
             ]),
             const SizedBox(height: 14),
-            _slider('色相', _hsv.hue, 0, 360, (v) => setState(() => _hsv = _hsv.withHue(v)), '${_hsv.hue.round()}°'),
-            _slider('饱和度', _hsv.saturation, 0.15, 1.0, (v) => setState(() => _hsv = _hsv.withSaturation(v)), '${(_hsv.saturation * 100).round()}%'),
-            _slider('明度', _hsv.value, 0.35, 1.0, (v) => setState(() => _hsv = _hsv.withValue(v)), '${(_hsv.value * 100).round()}%'),
+            _slider(tr('色相'), _hsv.hue, 0, 360, (v) => setState(() => _hsv = _hsv.withHue(v)), '${_hsv.hue.round()}°'),
+            _slider(tr('饱和度'), _hsv.saturation, 0.15, 1.0, (v) => setState(() => _hsv = _hsv.withSaturation(v)), '${(_hsv.saturation * 100).round()}%'),
+            _slider(tr('明度'), _hsv.value, 0.35, 1.0, (v) => setState(() => _hsv = _hsv.withValue(v)), '${(_hsv.value * 100).round()}%'),
             const SizedBox(height: 12),
             Row(children: [
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => Navigator.of(context).pop(),
                   style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46), side: BorderSide(color: AppColors.lineStrong), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
-                  child: Text('取消', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.inkSoft)),
+                  child: Text(tr('取消'), style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.inkSoft)),
                 ),
               ),
               const SizedBox(width: 10),
@@ -403,7 +428,7 @@ class _CustomColorSheetState extends State<_CustomColorSheet> {
                     if (context.mounted) Navigator.of(context).pop();
                   },
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
-                  child: const Text('应用自定义主题'),
+                  child: Text(tr('应用自定义主题')),
                 ),
               ),
             ]),
@@ -454,7 +479,10 @@ class _IconPicker extends StatelessWidget {
               onTap: () async {
                 await theme.setAppIcon(s.id);
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('已切换桌面图标为「${s.name}」；若桌面暂未刷新，返回桌面等待片刻即可')));
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(
+                    '已切换桌面图标为「${s.name}」；若桌面暂未刷新，返回桌面等待片刻即可',
+                    en: 'Launcher icon changed to "${tr(s.name)}"; if the home screen has not refreshed yet, wait a moment after returning.',
+                  ))));
                 }
               },
               child: Container(
@@ -477,9 +505,9 @@ class _IconPicker extends StatelessWidget {
                   const SizedBox(width: 9),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.2, fontWeight: FontWeight.w800, color: AppColors.ink)),
+                      Text(tr(s.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.2, fontWeight: FontWeight.w800, color: AppColors.ink)),
                       const SizedBox(height: 2),
-                      Text(s.desc, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 9.3, color: AppColors.muted, height: 1.25)),
+                      Text(tr(s.desc), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 9.3, color: AppColors.muted, height: 1.25)),
                     ]),
                   ),
                   if (theme.appIconId == s.id) Icon(Icons.check_circle_rounded, size: 17, color: AppColors.blue600),
@@ -498,7 +526,7 @@ class _ModeCard extends StatelessWidget {
   final String desc;
   final bool selected;
   final VoidCallback onTap;
-  const _ModeCard({required this.icon, required this.title, required this.desc, required this.selected, required this.onTap});
+  const _ModeCard({super.key, required this.icon, required this.title, required this.desc, required this.selected, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -563,7 +591,7 @@ class _PreviewCard extends StatelessWidget {
           const SizedBox(width: 9),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('人声精修 · 多轨工作台', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: palette.sInk)),
+              Text(tr('人声精修 · 多轨工作台'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: palette.sInk)),
               const SizedBox(height: 2),
               Text('0:42.380 / 03:18 · 48 kHz · 24-bit', style: TextStyle(fontSize: 9.8, color: palette.sMuted)),
             ]),
@@ -574,7 +602,7 @@ class _PreviewCard extends StatelessWidget {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Container(width: 6, height: 6, decoration: BoxDecoration(color: palette.orange, shape: BoxShape.circle)),
               const SizedBox(width: 4),
-              Text('录音键', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: palette.orangeDeep)),
+              Text(tr('录音键'), style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: palette.orangeDeep)),
             ]),
           ),
         ]),
@@ -602,7 +630,7 @@ class _PreviewCard extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               decoration: BoxDecoration(color: palette.sPanel3, borderRadius: BorderRadius.circular(10), border: Border.all(color: palette.sLine)),
-              child: Text('波形 / 频谱 / 音高', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: palette.sSoft)),
+              child: Text(tr('波形 / 频谱 / 音高'), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: palette.sSoft)),
             ),
           ),
           const SizedBox(width: 8),

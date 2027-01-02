@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import '../theme.dart';
 

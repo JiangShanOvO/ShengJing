@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:ui' show FontFeature;
 
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import '../metronome_bridge.dart';
 import '../theme.dart';

@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import 'studio_kit.dart';
 
@@ -249,7 +249,7 @@ class _OverviewPainter extends CustomPainter {
       _paintSingle(canvas, size);
     } else {
       final tp = TextPainter(
-        text: TextSpan(text: '全览加载中…', style: TextStyle(fontSize: 9.5, color: StudioColors.muted)),
+        text: TextSpan(text: tr('全览加载中…'), style: TextStyle(fontSize: 9.5, color: StudioColors.muted)),
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(canvas, Offset((w - tp.width) / 2, (h - tp.height) / 2));
@@ -427,7 +427,7 @@ class _OverviewPainter extends CustomPainter {
 
 void _ovText(Canvas canvas, String s, Offset at, double size, Color color, {bool bold = false}) {
   final tp = TextPainter(
-    text: TextSpan(text: s, style: TextStyle(fontSize: size, color: color, fontWeight: bold ? FontWeight.w700 : FontWeight.w400)),
+    text: TextSpan(text: tr(s), style: TextStyle(fontSize: size, color: color, fontWeight: bold ? FontWeight.w700 : FontWeight.w400)),
     textDirection: TextDirection.ltr,
   )..layout();
   tp.paint(canvas, at);

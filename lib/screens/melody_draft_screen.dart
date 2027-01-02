@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import '../melody_draft.dart';
 import '../musicxml_exporter.dart';
@@ -271,8 +271,8 @@ class _MelodyDraftScreenState extends State<MelodyDraftScreen> {
           ],
         ),
         actions: [
-          IconButton(tooltip: '撤销', onPressed: _undo.isEmpty || _viewOriginal ? null : _undoOp, icon: const Icon(Icons.undo_rounded)),
-          IconButton(tooltip: '重做', onPressed: _redo.isEmpty || _viewOriginal ? null : _redoOp, icon: const Icon(Icons.redo_rounded)),
+          IconButton(tooltip: tr('撤销'), onPressed: _undo.isEmpty || _viewOriginal ? null : _undoOp, icon: const Icon(Icons.undo_rounded)),
+          IconButton(tooltip: tr('重做'), onPressed: _redo.isEmpty || _viewOriginal ? null : _redoOp, icon: const Icon(Icons.redo_rounded)),
           TextButton(
             onPressed: _busy ? null : _finish,
             child: const Text('完成', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -651,7 +651,7 @@ class _DraftRollPainter extends CustomPainter {
     }
     if (notes.isEmpty) {
       final tp = TextPainter(
-        text: TextSpan(text: '还没有音符：可点“添加音符”开始', style: TextStyle(fontSize: 12, color: dark ? Colors.white60 : AppColors.muted)),
+        text: TextSpan(text: tr('还没有音符：可点“添加音符”开始'), style: TextStyle(fontSize: 12, color: dark ? Colors.white60 : AppColors.muted)),
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(canvas, Offset(16, 16));

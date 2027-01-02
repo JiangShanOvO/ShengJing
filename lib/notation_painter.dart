@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
+import 'i18n_text.dart';
 
 import 'music_glyphs.dart';
 import 'theme.dart';
@@ -470,7 +470,7 @@ class ScoreNotationPainter extends CustomPainter {
   Color get _mutedInk => background != null ? const Color(0xFF6B7A90) : (dark ? const Color(0xFF8FA3BF) : AppColors.muted);
 
   TextPainter _drawText(Canvas canvas, String text, Offset offset, TextStyle style) {
-    final tp = TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr)..layout();
+    final tp = TextPainter(text: TextSpan(text: tr(text), style: style), textDirection: TextDirection.ltr)..layout();
     tp.paint(canvas, offset);
     return tp;
   }

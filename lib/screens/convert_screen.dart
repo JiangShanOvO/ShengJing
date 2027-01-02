@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import '../controller.dart';
 import '../lab_controller.dart';
@@ -473,13 +473,13 @@ class _QueueTile extends StatelessWidget {
           IconButton(
             onPressed: onRename,
             icon: Icon(Icons.drive_file_rename_outline_rounded, size: 18, color: AppColors.blue700),
-            tooltip: '重命名',
+            tooltip: tr('重命名'),
             visualDensity: VisualDensity.compact,
           ),
           IconButton(
             onPressed: onRemove,
             icon: Icon(Icons.close_rounded, size: 18, color: AppColors.muted),
-            tooltip: '移除',
+            tooltip: tr('移除'),
             visualDensity: VisualDensity.compact,
           ),
         ],

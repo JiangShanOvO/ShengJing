@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:material_ui/material_ui.dart';
+import 'i18n_text.dart';
 
 import 'notation_painter.dart';
 
@@ -154,7 +154,7 @@ class ScorePdfExporter {
       _drawText(canvas, '声镜 · 乐谱 PDF', const Offset(margin, _footerTop + 12), const TextStyle(fontSize: 9, color: _pdfMuted, height: 1.0));
       final pageLabel = '第 ${pi + 1} / $pageCount 页';
       final tp = TextPainter(
-        text: TextSpan(text: pageLabel, style: const TextStyle(fontSize: 9, color: _pdfMuted, height: 1.0)),
+        text: TextSpan(text: tr(pageLabel), style: const TextStyle(fontSize: 9, color: _pdfMuted, height: 1.0)),
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(canvas, Offset(pageW - margin - tp.width, _footerTop + 12));
@@ -182,7 +182,7 @@ class ScorePdfExporter {
   }
 
   static TextPainter _drawText(Canvas canvas, String text, Offset at, TextStyle style) {
-    final tp = TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr)..layout();
+    final tp = TextPainter(text: TextSpan(text: tr(text), style: style), textDirection: TextDirection.ltr)..layout();
     tp.paint(canvas, at);
     return tp;
   }

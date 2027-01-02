@@ -1,5 +1,5 @@
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import '../controller.dart';
 import '../models.dart';
@@ -812,7 +812,7 @@ class _RenameSessionDialogState extends State<_RenameSessionDialog> {
             autofocus: true,
             maxLength: 50,
             textInputAction: TextInputAction.done,
-            decoration: const InputDecoration(hintText: '输入新名称'),
+            decoration: InputDecoration(hintText: tr('输入新名称')),
             onSubmitted: (_) => _submit(),
           ),
         ],

@@ -126,7 +126,7 @@ class _WavePainter extends CustomPainter {
       final msg = waveError ? '真实波形加载失败 · 缩放或重试可重新加载' : (waveLoading ? '' : '正在准备波形…');
       if (msg.isNotEmpty) {
         final tp = TextPainter(
-          text: TextSpan(text: msg, style: TextStyle(fontSize: 10.5, color: StudioColors.muted)),
+          text: TextSpan(text: tr(msg), style: TextStyle(fontSize: 10.5, color: StudioColors.muted)),
           textDirection: TextDirection.ltr,
         )..layout();
         tp.paint(canvas, Offset((size.width - tp.width) / 2, mid - tp.height / 2));
@@ -654,7 +654,7 @@ class _EqCurvePainter extends CustomPainter {
 
 void _text(Canvas canvas, String s, Offset at, double size, Color color, {bool bold = false}) {
   final tp = TextPainter(
-    text: TextSpan(text: s, style: TextStyle(fontSize: size, color: color, fontWeight: bold ? FontWeight.w700 : FontWeight.w400, fontFeatures: const [FontFeature.tabularFigures()])),
+    text: TextSpan(text: tr(s), style: TextStyle(fontSize: size, color: color, fontWeight: bold ? FontWeight.w700 : FontWeight.w400, fontFeatures: const [FontFeature.tabularFigures()])),
     textDirection: TextDirection.ltr,
     maxLines: 1,
   )..layout();

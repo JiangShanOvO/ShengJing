@@ -6,7 +6,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'dart:ui' show FontFeature;
 
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 import '../error_text.dart';
 
 import '../bridge.dart';
@@ -1079,15 +1079,15 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
 
   List<Widget> _topActions() => [
         if (_project['originMultiId'] != null)
-          StudioIcon(icon: Icons.save_alt_rounded, tooltip: '写回多轨音轨', onTap: _busy ? null : _commitBack),
+          StudioIcon(icon: Icons.save_alt_rounded, tooltip: tr('写回多轨音轨'), onTap: _busy ? null : _commitBack),
         if (_busy)
           Padding(
             padding: EdgeInsets.symmetric(horizontal: 8),
             child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: StudioColors.cyan)),
           ),
-        StudioIcon(icon: Icons.undo_rounded, tooltip: '撤销', onTap: _busy ? null : _undo),
-        StudioIcon(icon: Icons.redo_rounded, tooltip: '重做', onTap: _busy ? null : _redo),
-        StudioIcon(icon: Icons.ios_share_rounded, tooltip: '导出', onTap: _busy ? null : _openExportSheet),
+        StudioIcon(icon: Icons.undo_rounded, tooltip: tr('撤销'), onTap: _busy ? null : _undo),
+        StudioIcon(icon: Icons.redo_rounded, tooltip: tr('重做'), onTap: _busy ? null : _redo),
+        StudioIcon(icon: Icons.ios_share_rounded, tooltip: tr('导出'), onTap: _busy ? null : _openExportSheet),
       ];
 
   String _loudnessShort() {
@@ -1126,7 +1126,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       decoration: BoxDecoration(color: StudioColors.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: StudioColors.line)),
       child: Row(children: [
-        StudioIcon(icon: Icons.arrow_back_ios_new_rounded, compact: true, size: 15, tooltip: '返回', onTap: () => Navigator.of(context).pop()),
+        StudioIcon(icon: Icons.arrow_back_ios_new_rounded, compact: true, size: 15, tooltip: tr('返回'), onTap: () => Navigator.of(context).pop()),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 150),
           child: Text(_projTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: StudioColors.ink)),
@@ -1141,7 +1141,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
           ),
         ),
         if (_hasSelection)
-          StudioIcon(icon: Icons.deselect_rounded, compact: true, size: 16, tooltip: '清除选区', onTap: _clearSelection),
+          StudioIcon(icon: Icons.deselect_rounded, compact: true, size: 16, tooltip: tr('清除选区'), onTap: _clearSelection),
         Text(
           '${studioFmtTime(_playhead)} / ${studioFmtTime(_duration, ms: false)}',
           style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: StudioColors.ink, fontFeatures: const [FontFeature.tabularFigures()]),
@@ -1156,18 +1156,18 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
           onTap: _busy ? null : _togglePlay,
           tooltip: _playing ? '暂停' : (_paused ? '继续' : '播放（含机架效果）'),
         ),
-        StudioIcon(icon: Icons.stop_rounded, compact: true, size: 19, tooltip: '停止', onTap: _playing || _paused ? _stopPlayback : null),
-        StudioIcon(icon: Icons.repeat_rounded, compact: true, size: 17, active: _loop, tooltip: '循环试听（选区/整段）', onTap: _busy ? null : _toggleLoop),
+        StudioIcon(icon: Icons.stop_rounded, compact: true, size: 19, tooltip: tr('停止'), onTap: _playing || _paused ? _stopPlayback : null),
+        StudioIcon(icon: Icons.repeat_rounded, compact: true, size: 17, active: _loop, tooltip: tr('循环试听（选区/整段）'), onTap: _busy ? null : _toggleLoop),
         if (_project['originMultiId'] != null)
-          StudioIcon(icon: Icons.save_alt_rounded, compact: true, size: 17, tooltip: '写回多轨音轨', onTap: _busy ? null : _commitBack),
+          StudioIcon(icon: Icons.save_alt_rounded, compact: true, size: 17, tooltip: tr('写回多轨音轨'), onTap: _busy ? null : _commitBack),
         if (_busy)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
             child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: StudioColors.cyan)),
           ),
-        StudioIcon(icon: Icons.undo_rounded, compact: true, size: 18, tooltip: '撤销', onTap: _busy ? null : _undo),
-        StudioIcon(icon: Icons.redo_rounded, compact: true, size: 18, tooltip: '重做', onTap: _busy ? null : _redo),
-        StudioIcon(icon: Icons.ios_share_rounded, compact: true, size: 18, tooltip: '导出', onTap: _busy ? null : _openExportSheet),
+        StudioIcon(icon: Icons.undo_rounded, compact: true, size: 18, tooltip: tr('撤销'), onTap: _busy ? null : _undo),
+        StudioIcon(icon: Icons.redo_rounded, compact: true, size: 18, tooltip: tr('重做'), onTap: _busy ? null : _redo),
+        StudioIcon(icon: Icons.ios_share_rounded, compact: true, size: 18, tooltip: tr('导出'), onTap: _busy ? null : _openExportSheet),
       ]),
     );
   }
@@ -1394,10 +1394,10 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
           tooltip: _playing ? '暂停' : (_paused ? '继续' : '播放（含机架效果）'),
         ),
         SizedBox(width: 2),
-        StudioIcon(icon: Icons.stop_rounded, tooltip: '停止', onTap: _playing || _paused ? _stopPlayback : null),
+        StudioIcon(icon: Icons.stop_rounded, tooltip: tr('停止'), onTap: _playing || _paused ? _stopPlayback : null),
         StudioIcon(
           icon: Icons.skip_previous_rounded,
-          tooltip: '回到选区/开头',
+          tooltip: tr('回到选区/开头'),
           onTap: () => _seekTo(_hasSelection ? _selStart : 0),
         ),
         StudioIcon(
@@ -1480,9 +1480,9 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
         tooltip: _handTool ? '平移工具（点按切回选择）' : '选择工具（点按切到平移）',
         onTap: () => _c.refresh(() => _handTool = !_handTool),
       ),
-      StudioIcon(icon: Icons.zoom_out_rounded, compact: compact, size: 18, tooltip: '缩小', onTap: () => _zoomBy(0.72)),
-      StudioIcon(icon: Icons.zoom_in_rounded, compact: compact, size: 18, tooltip: '放大', onTap: () => _zoomBy(1.38)),
-      StudioIcon(icon: Icons.fit_screen_rounded, compact: compact, size: 18, tooltip: '适配全览', onTap: _fitView),
+      StudioIcon(icon: Icons.zoom_out_rounded, compact: compact, size: 18, tooltip: tr('缩小'), onTap: () => _zoomBy(0.72)),
+      StudioIcon(icon: Icons.zoom_in_rounded, compact: compact, size: 18, tooltip: tr('放大'), onTap: () => _zoomBy(1.38)),
+      StudioIcon(icon: Icons.fit_screen_rounded, compact: compact, size: 18, tooltip: tr('适配全览'), onTap: _fitView),
     ];
     final extraIcons = <Widget>[
       StudioIcon(
@@ -1497,7 +1497,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
         icon: Icons.zoom_in_map_rounded,
         compact: compact,
         size: 18,
-        tooltip: '缩放到选区',
+        tooltip: tr('缩放到选区'),
         onTap: _hasSelection && _selEnd - _selStart > 0.02 ? _zoomToSelection : null,
       ),
     ];
@@ -2629,7 +2629,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
                       ]),
                     ),
                     PopupMenuButton<String>(
-                      tooltip: '预设操作',
+                      tooltip: tr('预设操作'),
                       color: StudioColors.panel,
                       icon: Icon(Icons.more_horiz_rounded, color: StudioColors.muted, size: 20),
                       onSelected: (a) => doAction(a, p),
@@ -2668,7 +2668,7 @@ class _StudioEditorScreenState extends State<StudioEditorScreen> {
                 controller: searchCtrl,
                 style: TextStyle(fontSize: 12.5, color: StudioColors.ink),
                 decoration: InputDecoration(
-                  hintText: '搜索预设名称、说明或标签',
+                  hintText: tr('搜索预设名称、说明或标签'),
                   hintStyle: TextStyle(fontSize: 12, color: StudioColors.muted),
                   prefixIcon: Icon(Icons.search_rounded, size: 18, color: StudioColors.muted),
                   isDense: true,

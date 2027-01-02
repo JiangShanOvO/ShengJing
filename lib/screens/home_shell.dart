@@ -3,11 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import '../hum_job.dart';
 import '../about_info.dart';
 import '../bridge.dart';
+import '../i18n.dart';
 import '../composer_projects.dart';
 import '../controller.dart';
 import '../export_center.dart';
@@ -89,8 +90,8 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     _lastBackAt = now;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(
-        content: Text('再按一次返回键回到桌面'),
+      ..showSnackBar(SnackBar(
+        content: Text(tr('再按一次返回键回到桌面')),
         duration: Duration(milliseconds: 1800),
       ));
   }
@@ -312,6 +313,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     WidgetsBinding.instance.addObserver(this);
     _visited.add(AppDest.home);
     AppThemeController.instance.addListener(_onThemeChanged);
+    AppLanguageController.instance.addListener(_onLanguageChanged);
     _lab = LabController(RecorderBridge());
     _savedSub = widget.controller.savedStream.listen(_onSaved);
     _transCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 320), value: 1.0);
@@ -361,9 +363,9 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
             children: [
               Center(child: Container(width: 38, height: 4, decoration: BoxDecoration(color: AppColors.lineStrong, borderRadius: BorderRadius.circular(4)))),
               const SizedBox(height: 12),
-              Text('从其他应用收到 ${items.length} 个文件', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.ink)),
+              Text(tr('从其他应用收到 ${items.length} 个文件', en: 'Received ${items.length} file(s) from another app'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.ink)),
               const SizedBox(height: 4),
-              Text('文件已复制到声镜本地暂存区，选择要进入的工作台；关闭则保留到下次。', style: TextStyle(fontSize: 11.5, color: AppColors.muted, height: 1.45)),
+              Text(tr('文件已复制到声镜本地暂存区，选择要进入的工作台；关闭则保留到下次。', en: 'Files were copied to VoiceMirror\'s local inbox. Choose where to open them, or close to keep them for next time.'), style: TextStyle(fontSize: 11.5, color: AppColors.muted, height: 1.45)),
               const SizedBox(height: 10),
               for (final it in items) _inboxCard(ctx, it),
               const SizedBox(height: 8),
@@ -375,7 +377,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                     await ExportCenter.inboxAck(ids);
                     if (ctx.mounted) Navigator.of(ctx).pop();
                   },
-                  child: const Text('全部忽略并清理'),
+                  child: Text(tr('全部忽略并清理')),
                 ),
               ),
             ],
@@ -423,11 +425,11 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
             runSpacing: 6,
             children: [
               for (final a in actions)
-                SoftButton(label: a.$2, icon: a.$3, dense: true, onTap: () async {
+                SoftButton(label: tr(a.$2), icon: a.$3, dense: true, onTap: () async {
                   Navigator.of(ctx).pop();
                   await _handleInboxAction(it, a.$1);
                 }),
-              SoftButton(label: '暂不处理', dense: true, bg: AppColors.white, fg: AppColors.muted, onTap: () => Navigator.of(ctx).pop()),
+              SoftButton(label: tr('暂不处理'), dense: true, bg: AppColors.white, fg: AppColors.muted, onTap: () => Navigator.of(ctx).pop()),
             ],
           ),
         ],
@@ -447,7 +449,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
             builder: (_) => StudioEditorScreen(bridge: StudioBridge(), initialProject: res, fromEntry: true),
           ));
         } else {
-          _inboxToast(res['error']?.toString() ?? '无法打开这个音频');
+          _inboxToast(res['error']?.toString() ?? tr('无法打开这个音频'));
         }
       } else if (action == 'analyze') {
         _lab.clearAnalysis();
@@ -463,15 +465,18 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
         final res = await StudioBridge().importProject(<String, dynamic>{'path': it.localPath});
         if (res['ok'] == true) {
           await ExportCenter.inboxAck([it.id]);
-          _inboxToast('已导入「${res['name'] ?? '工程'}」到工程库，可在对应工作台打开');
+          _inboxToast(tr(
+            '已导入「${res['name'] ?? '工程'}」到工程库，可在对应工作台打开',
+            en: 'Imported "${res['name'] ?? 'Project'}" into your projects. Open it from the matching workspace.',
+          ));
         } else {
-          _inboxToast(res['error']?.toString() ?? '工程导入失败');
+          _inboxToast(res['error']?.toString() ?? tr('工程导入失败'));
         }
       } else if (action == 'midi') {
         final bytes = await File(it.localPath).readAsBytes();
         final parsed = midiBytesToComposer(bytes, name: it.displayName);
         if (parsed == null) {
-          _inboxToast('无法解析这个 MIDI 文件');
+          _inboxToast(tr('无法解析这个 MIDI 文件'));
         } else {
           final dir = await createComposerProject(parsed['name']?.toString() ?? '导入 MIDI');
           await File('$dir/project.json').writeAsString(const JsonEncoder.withIndent('  ').convert(parsed), flush: true);
@@ -486,19 +491,22 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
         final res = await StudioBridge().importPreset(content);
         if (res['ok'] == true) {
           await ExportCenter.inboxAck([it.id]);
-          _inboxToast('已导入预设「${res['name'] ?? it.displayName}」，可在「音频处理 → 效果机架 → 预设库」中使用');
+          _inboxToast(tr(
+            '已导入预设「${res['name'] ?? it.displayName}」，可在「音频处理 → 效果机架 → 预设库」中使用',
+            en: 'Imported preset "${res['name'] ?? it.displayName}". Use it in Audio Editor → Effects Rack → Presets.',
+          ));
         } else {
-          _inboxToast(res['error']?.toString() ?? '预设导入失败');
+          _inboxToast(res['error']?.toString() ?? tr('预设导入失败'));
         }
       } else if (action == 'external') {
         final res = await ExportCenter.inboxOpenExternal(it.id);
         if (res['ok'] == true) {
           await ExportCenter.inboxAck([it.id]);
         } else {
-          _inboxToast(res['error']?.toString() ?? '没有可打开这个文件的应用');
+          _inboxToast(res['error']?.toString() ?? tr('没有可打开这个文件的应用'));
         }
       } else {
-        _inboxToast('这个文件类型暂不支持应用内打开');
+        _inboxToast(tr('这个文件类型暂不支持应用内打开'));
       }
     } catch (e) {
       _inboxToast(e.toString().replaceFirst('Exception: ', ''));
@@ -523,10 +531,13 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(SnackBar(
-            content: Text('哼作编配完成 · ${r.bars} 小节 / ${r.tracks.length} 轨，已保留结果'),
+            content: Text(tr(
+              '哼作编配完成 · ${r.bars} 小节 / ${r.tracks.length} 轨，已保留结果',
+              en: 'HumCompose finished · ${r.bars} bars / ${r.tracks.length} tracks. Result saved.',
+            )),
             duration: const Duration(milliseconds: 4200),
             behavior: SnackBarBehavior.floating,
-            action: SnackBarAction(label: '查看', onPressed: () => _navigate(AppDest.humComposer)),
+            action: SnackBarAction(label: tr('查看'), onPressed: () => _navigate(AppDest.humComposer)),
           ));
       }
     }
@@ -541,6 +552,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     HumJobController.instance.removeListener(_onHumJobChanged);
     _transCtrl.dispose();
     AppThemeController.instance.removeListener(_onThemeChanged);
+    AppLanguageController.instance.removeListener(_onLanguageChanged);
     _savedSub?.cancel();
     _lab.dispose();
     super.dispose();
@@ -549,6 +561,13 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
   void _onThemeChanged() {
     if (!mounted) return;
     // 主题/夜间切换：清缓存让常驻页面重建以应用新配色。
+    _pageCache.clear();
+    setState(() {});
+  }
+
+  void _onLanguageChanged() {
+    if (!mounted) return;
+    // 语言切换：同样清缓存，让已访问过的常驻页面按新语言重建标题与文案。
     _pageCache.clear();
     setState(() {});
   }
@@ -694,7 +713,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                   Expanded(
                     child: Column(children: [
                       _topBarHost(_TopBar(
-                        title: _titles[_dest],
+                        title: tr(_titles[_dest]),
                         controller: widget.controller,
                         onMenu: () => _scaffoldKey.currentState?.openDrawer(),
                         onHome: _dest == AppDest.home ? null : () => _navigate(AppDest.home),
@@ -707,7 +726,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
               : Column(
                   children: [
                     _topBarHost(_TopBar(
-                      title: _titles[_dest],
+                      title: tr(_titles[_dest]),
                       controller: widget.controller,
                       onMenu: () => _scaffoldKey.currentState?.openDrawer(),
                       onHome: _dest == AppDest.home ? null : () => _navigate(AppDest.home),
@@ -769,7 +788,7 @@ class _LandscapeRail extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 1.5),
                 child: Tooltip(
-                  message: e.label,
+                  message: tr(e.label),
                   child: Material(
                     color: dest == e.dest ? AppColors.sky100 : Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
@@ -791,8 +810,9 @@ class _LandscapeRail extends StatelessWidget {
                           ]),
                           SizedBox(height: 1),
                           Text(
-                            e.label,
+                            tr(e.label),
                             maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 8.4,
                               fontWeight: dest == e.dest ? FontWeight.w800 : FontWeight.w600,
@@ -810,7 +830,7 @@ class _LandscapeRail extends StatelessWidget {
             Padding(
               padding: EdgeInsets.symmetric(vertical: 2),
               child: Tooltip(
-                message: '下载',
+                message: tr('下载'),
                 child: Material(
                   color: dest == AppDest.downloads ? AppColors.sky100 : Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
@@ -824,7 +844,7 @@ class _LandscapeRail extends StatelessWidget {
                       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                         Icon(Icons.folder_open_rounded, size: 19, color: dest == AppDest.downloads ? AppColors.blue700 : AppColors.muted),
                         SizedBox(height: 1),
-                        Text('下载', style: TextStyle(fontSize: 8.4, fontWeight: FontWeight.w600, color: dest == AppDest.downloads ? AppColors.blue800 : AppColors.muted, height: 1.1)),
+                        Text(tr('下载'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 8.4, fontWeight: FontWeight.w600, color: dest == AppDest.downloads ? AppColors.blue800 : AppColors.muted, height: 1.1)),
                       ]),
                     ),
                   ),
@@ -834,7 +854,7 @@ class _LandscapeRail extends StatelessWidget {
             Padding(
               padding: EdgeInsets.symmetric(vertical: 2),
               child: Tooltip(
-                message: '设置',
+                message: tr('设置'),
                 child: Material(
                   color: Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
@@ -847,7 +867,7 @@ class _LandscapeRail extends StatelessWidget {
                       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                         Icon(Icons.settings_rounded, size: 19, color: AppColors.muted),
                         SizedBox(height: 1),
-                        Text('设置', style: TextStyle(fontSize: 8.4, fontWeight: FontWeight.w600, color: AppColors.muted, height: 1.1)),
+                        Text(tr('设置'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 8.4, fontWeight: FontWeight.w600, color: AppColors.muted, height: 1.1)),
                       ]),
                     ),
                   ),
@@ -857,7 +877,7 @@ class _LandscapeRail extends StatelessWidget {
             Padding(
               padding: EdgeInsets.symmetric(vertical: 2),
               child: Tooltip(
-                message: '关于',
+                message: tr('关于'),
                 child: Material(
                   color: Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
@@ -871,7 +891,7 @@ class _LandscapeRail extends StatelessWidget {
                       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                         Icon(Icons.info_outline_rounded, size: 18, color: AppColors.muted),
                         SizedBox(height: 1),
-                        Text('关于', style: TextStyle(fontSize: 8.4, fontWeight: FontWeight.w600, color: AppColors.muted, height: 1.1)),
+                        Text(tr('关于'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 8.4, fontWeight: FontWeight.w600, color: AppColors.muted, height: 1.1)),
                       ]),
                     ),
                   ),
@@ -929,7 +949,7 @@ class _TopBar extends StatelessWidget {
                 SizedBox(width: 10),
                 BrandMark(size: 26),
                 SizedBox(width: 7),
-                Text('声镜', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: AppColors.ink, letterSpacing: 0.6)),
+                Text(AppLanguageController.instance.appName, style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: AppColors.ink, letterSpacing: 0.6)),
                 SizedBox(width: 7),
                 Container(width: 3, height: 3, decoration: BoxDecoration(color: AppColors.mutedLight, shape: BoxShape.circle)),
                 SizedBox(width: 7),
@@ -960,7 +980,7 @@ class _TopBar extends StatelessWidget {
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           Icon(Icons.home_rounded, size: 16, color: AppColors.blue700),
                           const SizedBox(width: 3),
-                          Text('首页', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.blue700)),
+                          Text(tr('首页'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.blue700)),
                         ]),
                       ),
                     ),
@@ -985,7 +1005,9 @@ class _TopBar extends StatelessWidget {
                       ),
                       const SizedBox(width: 5),
                       Text(
-                        '哼作 ${humJob.barsDone}/${humJob.targetBars}',
+                        '${AppLanguageController.instance.humName} ${humJob.barsDone}/${humJob.targetBars}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.blue800),
                       ),
                     ]),
@@ -1000,7 +1022,7 @@ class _TopBar extends StatelessWidget {
                       children: [
                         SizedBox(width: 6, height: 6, child: DecoratedBox(decoration: BoxDecoration(color: AppColors.orange, shape: BoxShape.circle))),
                         SizedBox(width: 5),
-                        Text('录音中', style: TextStyle(fontSize: 10.2, fontWeight: FontWeight.w700, color: AppColors.orangeDeep)),
+                        Text(tr('录音中'), style: TextStyle(fontSize: 10.2, fontWeight: FontWeight.w700, color: AppColors.orangeDeep)),
                       ],
                     ),
                   )
@@ -1029,23 +1051,23 @@ class _AppDrawer extends StatelessWidget {
   final ValueChanged<int> onSelect;
   _AppDrawer({required this.controller, required this.dest, required this.onSelect});
 
+  // 与首页分组保持一致；首页单独置顶，下载/设置固定在抽屉底部。
   static List<_DrawerEntry> _entries = <_DrawerEntry>[
     _DrawerEntry(AppDest.home, '首页', Icons.home_rounded),
     _DrawerEntry(AppDest.studio, '录音', Icons.mic_rounded, recordingAware: true),
+    _DrawerEntry(AppDest.library, '录音库', Icons.library_music_rounded),
     _DrawerEntry(AppDest.analysis, '音频分析', Icons.troubleshoot_rounded),
+    _DrawerEntry(AppDest.stem, '音源分离', Icons.call_split_rounded),
     _DrawerEntry(AppDest.convert, '文件转换', Icons.swap_horiz_rounded),
+    _DrawerEntry(AppDest.composer, '编曲', Icons.piano_rounded),
+    _DrawerEntry(AppDest.humComposer, '哼作(Beta)', Icons.record_voice_over_rounded),
     _DrawerEntry(AppDest.process, '音频处理', Icons.tune_rounded),
     _DrawerEntry(AppDest.multiProcess, '多轨音频处理', Icons.graphic_eq_rounded),
-    _DrawerEntry(AppDest.library, '录音库', Icons.library_music_rounded),
-    _DrawerEntry(AppDest.tuner, '调音器', Icons.ssid_chart_rounded),
-    _DrawerEntry(AppDest.harmony, '和声检测', Icons.queue_music_rounded),
-    _DrawerEntry(AppDest.composer, '编曲', Icons.piano_rounded),
-    _DrawerEntry(AppDest.transcriber, '扒谱器', Icons.assignment_outlined),
     _DrawerEntry(AppDest.comping, '拼接台', Icons.call_split_rounded),
+    _DrawerEntry(AppDest.tuner, '调音器', Icons.ssid_chart_rounded),
     _DrawerEntry(AppDest.metronome, '节拍器', Icons.timer_outlined),
-    _DrawerEntry(AppDest.humComposer, '哼作(Beta)', Icons.record_voice_over_rounded),
-    _DrawerEntry(AppDest.stem, '音源分离', Icons.call_split_rounded),
-    _DrawerEntry(AppDest.downloads, '下载', Icons.folder_open_rounded),
+    _DrawerEntry(AppDest.harmony, '和声检测', Icons.queue_music_rounded),
+    _DrawerEntry(AppDest.transcriber, '扒谱器', Icons.assignment_outlined),
   ];
 
   @override
@@ -1076,9 +1098,9 @@ class _AppDrawer extends StatelessWidget {
                   child: Row(children: [
                     BrandMark(size: 30),
                     const SizedBox(width: 9),
-                    Text('声镜', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink, height: 1.1, letterSpacing: 0.8)),
+                    Text(AppLanguageController.instance.appName, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink, height: 1.1, letterSpacing: 0.8)),
                     const Spacer(),
-                    Pill(text: 'v${AboutInfo.version}', fg: AppColors.blue700, bg: AppColors.white, border: AppColors.sky150, fontSize: 9.5),
+                    _aboutPill(context, fontSize: 9.5),
                   ]),
                 )
               else
@@ -1104,13 +1126,13 @@ class _AppDrawer extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('声镜', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.ink, height: 1.1, letterSpacing: 1.0)),
+                              Text(AppLanguageController.instance.appName, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.ink, height: 1.1, letterSpacing: 1.0)),
                               SizedBox(height: 3),
-                              Text('专业音频工作台', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.muted, letterSpacing: 0.2)),
+                              Text(tr('专业音频工作台'), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.muted, letterSpacing: 0.2)),
                             ],
                           ),
                         ),
-                        Pill(text: 'v${AboutInfo.version}', fg: AppColors.blue700, bg: AppColors.white, border: AppColors.sky150, fontSize: 10),
+                        _aboutPill(context),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -1122,9 +1144,9 @@ class _AppDrawer extends StatelessWidget {
                           Icon(Icons.auto_awesome_rounded, size: 14, color: AppColors.blue700),
                           SizedBox(width: 6),
                           Expanded(
-                            child: Text('录音 · 分析 · 转换 · 处理', style: TextStyle(fontSize: 10.8, fontWeight: FontWeight.w600, color: AppColors.blue800, height: 1.3)),
+                            child: Text(tr('录音 · 分析 · 转换 · 处理'), style: TextStyle(fontSize: 10.8, fontWeight: FontWeight.w600, color: AppColors.blue800, height: 1.3)),
                           ),
-                          Text('开源版', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: AppColors.muted)),
+                          Text(tr('开源版'), style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: AppColors.muted)),
                         ],
                       ),
                     ),
@@ -1132,43 +1154,69 @@ class _AppDrawer extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: ListView(
-                  padding: EdgeInsets.fromLTRB(10, compact ? 6 : 12, 10, compact ? 6 : 10),
-                  physics: BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-                  children: compact
-                      ? [
-                          ..._entries.map((e) => _tile(context, e, recording, tileH: tileH)),
-                          _settingsTile(context, tileH: tileH),
-                          _aboutTile(context, tileH: tileH),
-                        ]
-                      : [
-                          ..._entries.take(4).map((e) => _tile(context, e, recording)),
-                          const _DrawerDivider(label: '专业处理 · 音频工作站'),
-                          ..._entries.skip(4).take(2).map((e) => _tile(context, e, recording)),
-                          const _DrawerDivider(label: '录音资料'),
-                          ..._entries.skip(6).take(1).map((e) => _tile(context, e, recording)),
-                          const _DrawerDivider(label: '音乐工具 · 调音 / 编曲 / 扒谱 / 哼作 / 节拍'),
-                          ..._entries.skip(7).take(8).map((e) => _tile(context, e, recording)),
-                          const _DrawerDivider(label: '导出与偏好'),
-                          _tile(context, _entries.last, recording),
-                          _settingsTile(context),
-                          _aboutTile(context),
-                        ],
-                ),
+                child: Builder(builder: (context) {
+                  final byDest = <int, _DrawerEntry>{for (final e in _entries) e.dest: e};
+                  Widget tile(int dest) => _tile(context, byDest[dest]!, recording, tileH: tileH);
+                  return SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(10, compact ? 6 : 12, 10, compact ? 6 : 10),
+                    physics: BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        tile(AppDest.home),
+                        const _DrawerDivider(label: '录音 · 素材'),
+                        tile(AppDest.studio),
+                        tile(AppDest.library),
+                        tile(AppDest.analysis),
+                        const _DrawerDivider(label: '拆分 · 转换'),
+                        tile(AppDest.stem),
+                        tile(AppDest.convert),
+                        const _DrawerDivider(label: '创作 · 编曲'),
+                        tile(AppDest.composer),
+                        tile(AppDest.humComposer),
+                        const _DrawerDivider(label: '剪辑 · 混音'),
+                        tile(AppDest.process),
+                        tile(AppDest.multiProcess),
+                        tile(AppDest.comping),
+                        const _DrawerDivider(label: '工具 · 检测'),
+                        tile(AppDest.tuner),
+                        tile(AppDest.metronome),
+                        tile(AppDest.harmony),
+                        tile(AppDest.transcriber),
+                      ],
+                    ),
+                  );
+                }),
               ),
-              if (!compact)
-                Container(
-                padding: EdgeInsets.fromLTRB(16, 10, 16, 12 + bottom),
+              Container(
+                padding: EdgeInsets.fromLTRB(10, 8, 10, 8 + bottom),
                 decoration: BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.folder_outlined, size: 15, color: AppColors.blue600),
-                    const SizedBox(width: 7),
                     Expanded(
-                      child: Text(
-                        '录音与分析报告只保存一份到手机「下载」；处理工程自动存于应用专属目录、导出写入「下载/声镜/导出」。全部本机离线处理，不上传云端。',
-                        style: TextStyle(fontSize: 10.2, color: AppColors.muted, height: 1.45),
+                      child: _bottomTile(
+                        context,
+                        label: '下载',
+                        icon: Icons.folder_open_rounded,
+                        selected: dest == AppDest.downloads,
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          onSelect(AppDest.downloads);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _bottomTile(
+                        context,
+                        label: '设置',
+                        icon: Icons.settings_rounded,
+                        selected: false,
+                        onTap: () {
+                          final nav = Navigator.of(context);
+                          nav.pop();
+                          nav.push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
+                        },
                       ),
                     ),
                   ],
@@ -1182,74 +1230,71 @@ class _AppDrawer extends StatelessWidget {
     );
   }
 
-  Widget _settingsTile(BuildContext context, {double tileH = 44}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: const ValueKey('drawer_设置'),
-          onTap: () {
-            Navigator.of(context).pop();
-            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
-          },
-          child: Container(
-            height: tileH,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(children: [
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(color: AppColors.sky50, borderRadius: BorderRadius.circular(10)),
-                child: Icon(Icons.settings_rounded, size: 18, color: AppColors.muted),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text('设置', style: TextStyle(fontSize: 13.8, fontWeight: FontWeight.w600, color: AppColors.inkSoft, height: 1.2)),
-              ),
-              Text('主题 · 夜间模式', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: AppColors.mutedLight)),
-              const SizedBox(width: 2),
-              Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.mutedLight),
-            ]),
-          ),
+  Widget _aboutPill(BuildContext context, {double fontSize = 10}) {
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(100),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const ValueKey('drawer_关于'),
+        borderRadius: BorderRadius.circular(100),
+        onTap: () {
+          final nav = Navigator.of(context);
+          nav.pop();
+          nav.push(MaterialPageRoute<void>(builder: (_) => const AboutScreen()));
+        },
+        child: Pill(
+          text: '${tr('关于')}·v${AboutInfo.version}',
+          fg: AppColors.blue700,
+          bg: AppColors.white,
+          border: AppColors.sky150,
+          fontSize: fontSize,
         ),
       ),
     );
   }
 
-  Widget _aboutTile(BuildContext context, {double tileH = 44}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+  Widget _bottomTile(
+    BuildContext context, {
+    required String label,
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return JellyPress(
+      pressScale: 0.97,
+      releaseDamping: 15,
       child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
+        color: selected ? AppColors.sky100 : AppColors.sky50,
+        borderRadius: BorderRadius.circular(14),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          key: const ValueKey('drawer_关于'),
-          onTap: () {
-            Navigator.of(context).pop();
-            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AboutScreen()));
-          },
+          key: ValueKey('drawer_$label'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
           child: Container(
-            height: tileH,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(children: [
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(color: AppColors.sky50, borderRadius: BorderRadius.circular(10)),
-                child: Icon(Icons.info_outline_rounded, size: 18, color: AppColors.muted),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text('关于', style: TextStyle(fontSize: 13.8, fontWeight: FontWeight.w600, color: AppColors.inkSoft, height: 1.2)),
-              ),
-              Text('v${AboutInfo.version} · 开源协议', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: AppColors.mutedLight)),
-              const SizedBox(width: 2),
-              Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.mutedLight),
-            ]),
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: selected ? AppColors.sky200 : AppColors.line),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 18, color: selected ? AppColors.blue700 : AppColors.muted),
+                const SizedBox(width: 6),
+                Text(
+                  tr(label),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    color: selected ? AppColors.blue800 : AppColors.inkSoft,
+                    height: 1.2,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1294,7 +1339,7 @@ class _AppDrawer extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    e.label,
+                    tr(e.label),
                     style: TextStyle(
                       fontSize: 13.8,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
@@ -1312,7 +1357,7 @@ class _AppDrawer extends StatelessWidget {
                       children: [
                         SizedBox(width: 5, height: 5, child: DecoratedBox(decoration: BoxDecoration(color: AppColors.orange, shape: BoxShape.circle))),
                         SizedBox(width: 4),
-                        Text('录制中', style: TextStyle(fontSize: 9.2, fontWeight: FontWeight.w700, color: AppColors.orangeDeep)),
+                        Text(tr('录制中'), style: TextStyle(fontSize: 9.2, fontWeight: FontWeight.w700, color: AppColors.orangeDeep)),
                       ],
                     ),
                   ),
@@ -1338,7 +1383,7 @@ class _DrawerDivider extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 3),
       child: Row(
         children: [
-          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.mutedLight, letterSpacing: 0.3))),
+          Flexible(child: Text(tr(label), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.mutedLight, letterSpacing: 0.3))),
           const SizedBox(width: 8),
           Expanded(child: Divider(height: 1, color: AppColors.line)),
         ],
@@ -1391,12 +1436,15 @@ class _SavedSheet extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('录音已自动保存', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.ink, height: 1.2)),
+                    Text(tr('录音已自动保存'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.ink, height: 1.2)),
                     const SizedBox(height: 4),
                     Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.2, fontWeight: FontWeight.w600, color: AppColors.inkSoft, height: 1.3)),
                     const SizedBox(height: 4),
                     Text(
-                      '${s.trackCount} 条分轨 · ${formatDurationMs(s.durationMs)} · ${formatBytes(s.totalBytes)}',
+                      tr(
+                        '${s.trackCount} 条分轨 · ${formatDurationMs(s.durationMs)} · ${formatBytes(s.totalBytes)}',
+                        en: '${s.trackCount} tracks · ${formatDurationMs(s.durationMs)} · ${formatBytes(s.totalBytes)}',
+                      ),
                       style: TextStyle(fontSize: 11.6, color: AppColors.muted, height: 1.3, fontFeatures: [FontFeature.tabularFigures()]),
                     ),
                     const SizedBox(height: 2),
@@ -1422,7 +1470,7 @@ class _SavedSheet extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('已自动保存到手机「下载」文件夹', style: TextStyle(fontSize: 11.8, fontWeight: FontWeight.w700, color: AppColors.blue800, height: 1.4)),
+                      Text(tr('已自动保存到手机「下载」文件夹'), style: TextStyle(fontSize: 11.8, fontWeight: FontWeight.w700, color: AppColors.blue800, height: 1.4)),
                       const SizedBox(height: 3),
                       Text(
                         path,
@@ -1430,7 +1478,10 @@ class _SavedSheet extends StatelessWidget {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        '每条分轨独立成文件，同目录附带 session.json 与 REpDME.txt。只保存这一份，不再在应用私有目录保留副本；可在录音库中试听、重命名或删除。',
+                        tr(
+                          '每条分轨独立成文件，同目录附带 session.json 与 REpDME.txt。只保存这一份，不再在应用私有目录保留副本；可在录音库中试听、重命名或删除。',
+                          en: 'Each track is saved as its own file, with session.json and REpDME.txt in the same folder. This is the only copy; preview, rename, or delete it in Recordings.',
+                        ),
                         style: TextStyle(fontSize: 11.1, color: AppColors.inkSoft, height: 1.45),
                       ),
                     ],
@@ -1444,7 +1495,7 @@ class _SavedSheet extends StatelessWidget {
             children: [
               Expanded(
                 child: GradientButton(
-                  label: '查看录音',
+                  label: tr('查看录音'),
                   icon: Icons.layers_rounded,
                   height: 47,
                   fontSize: 13.6,
@@ -1454,7 +1505,7 @@ class _SavedSheet extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: _Sheetpction(
-                  label: '完成',
+                  label: tr('完成'),
                   icon: Icons.check_rounded,
                   onTap: onClose,
                 ),

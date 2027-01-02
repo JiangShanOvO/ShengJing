@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
+import 'i18n_text.dart';
 
 import 'bridge.dart';
 import 'error_text.dart';

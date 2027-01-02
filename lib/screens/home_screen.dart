@@ -1,11 +1,12 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import '../about_info.dart';
 import '../composer_projects.dart';
 import '../controller.dart';
 import '../models.dart';
 import '../home_counts.dart';
+import '../i18n.dart';
 import '../studio_models.dart';
 import '../workbench_cache.dart';
 import '../theme.dart';
@@ -210,7 +211,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ]),
       section(5, '下载 · 设置', '导出文件与偏好设置', <_TileSpec>[
         _TileSpec('下载', '导出历史 · 批量任务 · 重命名/分享', Icons.folder_open_rounded, 'DL', dest: AppDest.downloads),
-        _TileSpec('设置', '主题色系 · 夜间模式 · 应用图标', Icons.settings_rounded, 'SET', onTap: _openSettings),
+        _TileSpec('设置', '主题色系 · 夜间模式 · 应用图标 · 语言', Icons.settings_rounded, 'SET', onTap: _openSettings),
       ]),
     ];
   }
@@ -218,7 +219,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: Listenable.merge(<Listenable>[widget.controller, AppThemeController.instance]),
+      animation: Listenable.merge(<Listenable>[widget.controller, AppThemeController.instance, AppLanguageController.instance]),
       builder: (context, _) {
         final c = widget.controller;
         final sessions = c.sessions;
@@ -282,7 +283,7 @@ class _ToolSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeader(title: title, subtitle: subtitle, accent: accent, padding: const EdgeInsets.fromLTRB(2, 20, 2, 9)),
+        SectionHeader(title: tr(title), subtitle: tr(subtitle), accent: accent, padding: const EdgeInsets.fromLTRB(2, 20, 2, 9)),
         LayoutBuilder(
           builder: (context, constraints) {
             final w = constraints.maxWidth;
@@ -367,7 +368,7 @@ class _ProjectOverviewCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('工程文件', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.78), letterSpacing: 0.3)),
+                        Text(tr('工程文件'), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.78), letterSpacing: 0.3)),
                         const SizedBox(height: 2),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -375,7 +376,7 @@ class _ProjectOverviewCard extends StatelessWidget {
                           children: [
                             Text(loading ? '—' : '$total', style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: Colors.white, height: 1.05)),
                             const SizedBox(width: 5),
-                            Text('个', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.78))),
+                            Text(tr('个'), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.78))),
                           ],
                         ),
                       ],
@@ -393,7 +394,7 @@ class _ProjectOverviewCard extends StatelessWidget {
                       children: [
                         Icon(recording ? Icons.fiber_manual_record_rounded : Icons.library_music_rounded, size: 12, color: Colors.white),
                         const SizedBox(width: 4),
-                        Text(recording ? '录音中' : '录音 $recordingCount 条', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Colors.white)),
+                        Text(recording ? tr('录音中') : tr('录音 $recordingCount 条', en: '$recordingCount recordings'), style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Colors.white)),
                       ],
                     ),
                   ),
@@ -401,11 +402,11 @@ class _ProjectOverviewCard extends StatelessWidget {
               );
               final statsRow = Row(
                 children: [
-                  Expanded(child: _MiniStat(label: '单轨工程', value: loading ? '—' : '$single', icon: Icons.tune_rounded)),
+                  Expanded(child: _MiniStat(label: tr('单轨工程'), value: loading ? '—' : '$single', icon: Icons.tune_rounded)),
                   const SizedBox(width: 8),
-                  Expanded(child: _MiniStat(label: '多轨工程', value: loading ? '—' : '$multi', icon: Icons.graphic_eq_rounded)),
+                  Expanded(child: _MiniStat(label: tr('多轨工程'), value: loading ? '—' : '$multi', icon: Icons.graphic_eq_rounded)),
                   const SizedBox(width: 8),
-                  Expanded(child: _MiniStat(label: '编曲工程', value: loading ? '—' : '$composer', icon: Icons.piano_rounded)),
+                  Expanded(child: _MiniStat(label: tr('编曲工程'), value: loading ? '—' : '$composer', icon: Icons.piano_rounded)),
                 ],
               );
               final footerBox = Container(
@@ -417,7 +418,10 @@ class _ProjectOverviewCard extends StatelessWidget {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        '录音 $recordingCount 条 · 分轨 $trackCount 轨 · 占用 ${totalBytes > 0 ? formatBytes(totalBytes) : '0 B'}',
+                        tr(
+                          '录音 $recordingCount 条 · 分轨 $trackCount 轨 · 占用 ${totalBytes > 0 ? formatBytes(totalBytes) : '0 B'}',
+                          en: '$recordingCount recordings · $trackCount tracks · ${totalBytes > 0 ? formatBytes(totalBytes) : '0 B'} used',
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 10.6, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.92), height: 1.2),
@@ -551,7 +555,7 @@ class _AboutEntryCardState extends State<_AboutEntryCard> {
                     children: [
                       Row(
                         children: [
-                          Text('关于声镜', style: TextStyle(fontSize: 14.2, fontWeight: FontWeight.w800, color: AppColors.ink, height: 1.15)),
+                          Text(tr('关于声镜'), style: TextStyle(fontSize: 14.2, fontWeight: FontWeight.w800, color: AppColors.ink, height: 1.15)),
                           const SizedBox(width: 7),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -572,7 +576,7 @@ class _AboutEntryCardState extends State<_AboutEntryCard> {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        '作者信息 · 仓库链接 · 开源协议 · AI 协助声明',
+                        tr('作者信息 · 仓库链接 · 开源协议 · AI 协助声明'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 9.6, fontWeight: FontWeight.w500, color: AppColors.mutedLight, height: 1.3),
@@ -627,8 +631,8 @@ class _ToolTileState extends State<_ToolTile> {
 
   @override
   Widget build(BuildContext context) {
-    final title = widget.title;
-    final subtitle = widget.subtitle;
+    final title = tr(widget.title);
+    final subtitle = tr(widget.subtitle);
     final icon = widget.icon;
     final accent = widget.accent;
     final accentSoft = widget.accentSoft;

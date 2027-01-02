@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import '../composer_engine.dart';
 import '../composer_projects.dart';
@@ -229,7 +229,7 @@ class _ProjectImportPickerSheetState extends State<_ProjectImportPickerSheet> {
             style: TextStyle(fontSize: 13, color: StudioColors.ink),
             decoration: InputDecoration(
               isDense: true,
-              hintText: '搜索工程名称…',
+              hintText: tr('搜索工程名称…'),
               hintStyle: TextStyle(fontSize: 12.5, color: StudioColors.muted),
               prefixIcon: Icon(Icons.search_rounded, size: 19, color: StudioColors.muted),
               prefixIconConstraints: const BoxConstraints(minWidth: 38, minHeight: 38),

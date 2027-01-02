@@ -1,5 +1,5 @@
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import '../controller.dart';
 import '../bridge.dart';
@@ -108,7 +108,7 @@ class _HealthReportScreenState extends State<HealthReportScreen> {
         title: const Text('录音体检', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
         actions: [
           IconButton(
-            tooltip: '重新计算',
+            tooltip: tr('重新计算'),
             onPressed: _loading ? null : () => _load(force: true),
             icon: const Icon(Icons.refresh_rounded),
           ),

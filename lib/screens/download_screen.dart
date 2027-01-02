@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import '../batch_task_center.dart';
 import '../composer_projects.dart';
@@ -402,7 +402,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
             onChanged: (v) => setState(() => _query = v),
             decoration: InputDecoration(
               isDense: true,
-              hintText: '搜索文件名…',
+              hintText: tr('搜索文件名…'),
               hintStyle: TextStyle(fontSize: 12.5, color: AppColors.muted),
               prefixIcon: Icon(Icons.search_rounded, size: 18, color: AppColors.muted),
               suffixIcon: _query.isEmpty
@@ -572,7 +572,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
               SoftButton(label: '分享', icon: Icons.ios_share_rounded, dense: true, bg: AppColors.white, fg: AppColors.inkSoft, onTap: () => _openExternal(it, share: true)),
               SoftButton(label: '重命名', icon: Icons.drive_file_rename_outline_rounded, dense: true, bg: AppColors.white, fg: AppColors.inkSoft, onTap: () => _rename(it)),
               if (canBatch) PopupMenuButton<String>(
-                tooltip: '加入批量任务',
+                tooltip: tr('加入批量任务'),
                 padding: EdgeInsets.zero,
                 onSelected: (v) {
                   if (v == 'analyze') _batchAnalyze(it);
@@ -737,7 +737,7 @@ class ComposerOpenPage extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(4, landscape ? 0 : 4, 12, 0),
               child: Row(children: [
                 IconButton(
-                  tooltip: '返回下载',
+                  tooltip: tr('返回下载'),
                   onPressed: () => Navigator.of(context).pop(),
                   visualDensity: VisualDensity.compact,
                   constraints: const BoxConstraints.tightFor(width: 40, height: 34),
@@ -830,7 +830,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
                 child: Row(
                   children: [
                     IconButton(
-                      tooltip: '返回下载',
+                      tooltip: tr('返回下载'),
                       onPressed: () => Navigator.of(context).pop(),
                       icon: Icon(Icons.arrow_back_rounded, color: AppColors.ink),
                     ),
@@ -838,7 +838,7 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
                       child: Text('PDF 预览 · ${widget.item.displayName}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.ink)),
                     ),
                     IconButton(
-                      tooltip: '用其他应用打开',
+                      tooltip: tr('用其他应用打开'),
                       onPressed: () => ExportCenter.openExternal(widget.item.id),
                       icon: Icon(Icons.open_in_new_rounded, color: AppColors.blue700),
                     ),

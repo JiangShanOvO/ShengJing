@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import '../bridge.dart';
 import '../controller.dart';
@@ -323,7 +323,7 @@ class _MultiDeviceScreenState extends State<MultiDeviceScreen> {
             TextField(
               controller: ctrl,
               keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-              decoration: const InputDecoration(labelText: '偏移毫秒（负数为提前，填 0 取消手动）'),
+              decoration: InputDecoration(labelText: tr('偏移毫秒（负数为提前，填 0 取消手动）')),
             ),
           ],
         ),
@@ -447,7 +447,7 @@ class _MultiDeviceScreenState extends State<MultiDeviceScreen> {
           const SizedBox(height: 8),
           TextField(
             controller: _nameCtrl,
-            decoration: const InputDecoration(labelText: '会话名称（可选）', hintText: '例如：乐队排练 第一段'),
+            decoration: InputDecoration(labelText: tr('会话名称（可选）'), hintText: tr('例如：乐队排练 第一段')),
           ),
           const SizedBox(height: 10),
           SizedBox(
@@ -476,16 +476,16 @@ class _MultiDeviceScreenState extends State<MultiDeviceScreen> {
           Row(children: [
             Expanded(
               flex: 3,
-              child: TextField(controller: _ipCtrl, keyboardType: TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: '主设备 IP', hintText: '例如 192.168.43.1')),
+              child: TextField(controller: _ipCtrl, keyboardType: TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr('主设备 IP'), hintText: tr('例如 192.168.43.1'))),
             ),
             const SizedBox(width: 8),
             Expanded(
               flex: 2,
-              child: TextField(controller: _portCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '端口')),
+              child: TextField(controller: _portCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('端口'))),
             ),
           ]),
           const SizedBox(height: 8),
-          TextField(controller: _codeCtrl, keyboardType: TextInputType.number, maxLength: 6, decoration: const InputDecoration(labelText: '6 位会话码', counterText: '')),
+          TextField(controller: _codeCtrl, keyboardType: TextInputType.number, maxLength: 6, decoration: InputDecoration(labelText: tr('6 位会话码'), counterText: '')),
           const SizedBox(height: 4),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,

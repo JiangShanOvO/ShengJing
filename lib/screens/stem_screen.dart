@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
 import '../live_models.dart';
 import '../native_files.dart';

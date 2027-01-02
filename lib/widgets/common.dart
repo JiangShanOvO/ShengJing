@@ -1,8 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 
+import '../i18n.dart';
 import '../theme.dart';
 import 'jelly.dart';
 
@@ -88,7 +89,7 @@ class BrandLockup extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '声镜',
+              tr('声镜'),
               style: TextStyle(
                 fontSize: compact ? 19 : 23,
                 fontWeight: FontWeight.w700,
@@ -101,7 +102,7 @@ class BrandLockup extends StatelessWidget {
               Padding(
                 padding: EdgeInsets.only(top: 3),
                 child: Text(
-                  'SHENGJING · 专业音频工作台',
+                  tr('SHENGJING · 专业音频工作台', en: 'VOICEMIRROR · PROFESSIONAL AUDIO WORKSTATION'),
                   style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: AppColors.muted, letterSpacing: 1.15),
                 ),
               ),
@@ -533,7 +534,7 @@ class CircleIconButton extends StatelessWidget {
     );
     final wrapped = tooltip == null
         ? JellyPress(enabled: onTap != null, pressScale: 0.86, child: btn)
-        : Tooltip(message: tooltip!, child: JellyPress(enabled: onTap != null, pressScale: 0.86, child: btn));
+        : Tooltip(message: tr(tooltip!), child: JellyPress(enabled: onTap != null, pressScale: 0.86, child: btn));
     return Semantics(button: true, enabled: onTap != null, label: tooltip, child: wrapped);
   }
 }

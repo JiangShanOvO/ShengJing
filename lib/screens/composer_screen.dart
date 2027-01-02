@@ -4,7 +4,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
 
-import 'package:material_ui/material_ui.dart';
+import '../i18n_text.dart';
 import '../error_text.dart';
 
 import '../bridge.dart';
@@ -81,7 +81,7 @@ class _ComposerScreenState extends State<ComposerScreen> {
           controller: ctrl,
           autofocus: true,
           maxLength: 40,
-          decoration: const InputDecoration(hintText: '工程名称', counterText: ''),
+          decoration: InputDecoration(hintText: tr('工程名称'), counterText: ''),
           onSubmitted: (v) => Navigator.pop(ctx, v),
         ),
         actions: [
@@ -377,7 +377,7 @@ class _ComposerScreenState extends State<ComposerScreen> {
                 const SizedBox(width: 2),
                 IconButton(
                   key: ValueKey('composer_menu_$id'),
-                  tooltip: '工程操作',
+                  tooltip: tr('工程操作'),
                   visualDensity: VisualDensity.compact,
                   constraints: const BoxConstraints.tightFor(width: 32, height: 32),
                   padding: EdgeInsets.zero,
@@ -461,7 +461,7 @@ class _ComposerEditorPage extends StatelessWidget {
               child: Row(children: [
                 IconButton(
                   key: const ValueKey('composer_editor_back'),
-                  tooltip: '返回工程列表',
+                  tooltip: tr('返回工程列表'),
                   onPressed: () => Navigator.of(context).pop(),
                   visualDensity: VisualDensity.compact,
                   constraints: const BoxConstraints.tightFor(width: 40, height: 34),
@@ -1438,7 +1438,7 @@ class _ComposerWorkbenchScreenState extends State<ComposerWorkbenchScreen> {
           onChanged: (v) => _mutate(() => _project['name'] = v.trim().isEmpty ? '未命名编曲' : v.trim()),
           decoration: InputDecoration(
             isDense: true,
-            labelText: '工程名称',
+            labelText: tr('工程名称'),
             labelStyle: TextStyle(fontSize: 11.5, color: AppColors.muted),
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppColors.lineStrong)),
@@ -2779,7 +2779,7 @@ class _ComposerInstrumentPickerState extends State<_ComposerInstrumentPicker> {
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.ink),
               decoration: InputDecoration(
                 isDense: true,
-                hintText: '搜索乐器：钢琴 / 吉他 / 萨克斯 / 鼓 / 合成器…',
+                hintText: tr('搜索乐器：钢琴 / 吉他 / 萨克斯 / 鼓 / 合成器…'),
                 hintStyle: TextStyle(fontSize: 12, color: AppColors.muted),
                 prefixIcon: Icon(Icons.search_rounded, size: 19, color: AppColors.muted),
                 prefixIconConstraints: const BoxConstraints(minWidth: 38, minHeight: 38),
